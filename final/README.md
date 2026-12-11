@@ -2,6 +2,8 @@
 
 ConsorcioIA ayuda a la Administración a atender vecinos por Telegram y a coordinar acciones en Slack. Consulta reglamentos, tramita reclamos, reservas y comprobantes con control humano. La instancia es una demostración con dos edificios y bases separadas para operación, sesiones y trazabilidad.
 
+> **Todos los derechos reservados.** Los workflows, los prompts del agente y del juez, el esquema de datos y la documentación son obra del autor y se publican **solo para la evaluación del curso**. Sin autorización escrita, no se permite copiarlos, importarlos en n8n, modificarlos ni usarlos, con o sin fines comerciales. Ver [LICENSE](../LICENSE).
+
 ## Arquitectura
 
 ```mermaid
@@ -74,6 +76,8 @@ El Manager genera `traceId` al inicio; cada worker lo propaga a Logs y a los men
 | 1.6.1 | Aviso global de Util Errores: campos técnicos y referencia de caso sin chat ID. Los carriles de error por nodo y las contingencias quedan pendientes para 2.0. |
 
 ## Instalación y datos
+
+Los pasos de instalación se documentan para que el equipo docente pueda verificar el sistema durante la evaluación. No constituyen una licencia de uso: cualquier otro uso requiere autorización del autor (ver [LICENSE](../LICENSE)).
 
 El [procedimiento manual de corte de acceso](docs/corte_de_acceso.md) describe cómo retirar el acceso de una Administración y revisar las esperas pendientes.
 

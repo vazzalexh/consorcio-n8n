@@ -2,6 +2,8 @@
 
 Chatbot de administración de un consorcio construido en n8n, proyecto integrador del curso **Automation Avanzado** de Coderhouse. Los vecinos escriben o mandan notas de voz por Telegram; el asistente responde con el reglamento del edificio, registra reclamos y reservas del SUM con aprobación humana en Slack y supervisa cada respuesta con un segundo modelo.
 
+> **Todos los derechos reservados.** El código, los workflows, los prompts y la documentación son obra del autor y se publican **solo para la evaluación del curso**. Sin autorización escrita, no se permite copiarlos, importarlos, modificarlos ni usarlos, con o sin fines comerciales. Ver [LICENSE](LICENSE).
+
 ## Entregables
 
 | # | Tema | Carpeta |
@@ -29,9 +31,9 @@ Chatbot de administración de un consorcio construido en n8n, proyecto integrado
 
 n8n 2.32.6 self-hosted · Groq (`gpt-oss-20b` agente, `gpt-oss-120b` juez, Whisper) · Airtable (CRM y base de datos) · Telegram (canal del vecino) · Slack (aprobaciones y errores) · LlamaCloud (RAG) · ElevenLabs (voz) · Gmail (casilla de Administración).
 
-## Cómo importar un workflow
+## Cómo reproducir un workflow (solo para la corrección)
 
-Los JSON están **anonimizados**: IDs de Airtable, canales de Slack, dominios y emails reemplazados por marcadores (`appXXXXXXXXXXXXXX`, `tblXXXXXXXXXXXXXX`, `CXXXXXXXXXX`, `https://TU-DOMINIO/`). Para usarlos:
+Los JSON están **anonimizados**: IDs de Airtable, canales de Slack, dominios y emails reemplazados por marcadores (`appXXXXXXXXXXXXXX`, `tblXXXXXXXXXXXXXX`, `CXXXXXXXXXX`, `https://TU-DOMINIO/`). Estos pasos son para que el equipo docente verifique el funcionamiento en el marco de la evaluación; cualquier otro uso requiere autorización del autor (ver [LICENSE](LICENSE)):
 
 1. En n8n, **Import from File** con el JSON.
 2. Crear las credenciales con los mismos nombres que figuran en cada nodo.

@@ -1,0 +1,30 @@
+Copyright (c) 2026 Alexis Vazquez. Todos los derechos reservados.
+
+ConsorcioIA: workflows de n8n, prompts de sistema (incluidos los del agente
+y del juez), esquemas de datos, documentación, diagramas y capturas de este
+repositorio.
+
+Este material es obra de su autor y está protegido por la Ley 11.723 de
+Propiedad Intelectual de la República Argentina y por los tratados
+internacionales aplicables.
+
+Se publica con un único fin: que sea evaluado en el curso Automation Avanzado
+de Coderhouse. La publicación no otorga ninguna licencia ni ningún derecho de
+uso. Solo se permite leer el material en línea para esa evaluación.
+
+Salvo autorización previa y por escrito del autor, no se permite:
+
+  - copiar, descargar para reutilizar, importar en n8n u otra herramienta, o
+    ejecutar los workflows, los prompts o los esquemas, en todo o en parte;
+  - modificarlos, adaptarlos o crear obras derivadas a partir de ellos;
+  - distribuirlos, publicarlos, sublicenciarlos o venderlos;
+  - usarlos, directa o indirectamente, para ofrecer un servicio o un producto,
+    con o sin fines de lucro.
+
+Que un fork de este repositorio exista en GitHub no otorga ninguno de estos
+derechos.
+
+ESTE MATERIAL SE PUBLICA "TAL COMO ESTÁ", SIN GARANTÍAS DE NINGÚN TIPO.
+
+Para pedir una autorización, escribirle al autor a través de su perfil de
+GitHub (https://github.com/vazzalexh).
