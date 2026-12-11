@@ -1,0 +1,1491 @@
+{
+  "id": "WF00000000000013",
+  "name": "Consorcio · Emergencias · Prestadores",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "6de3ea6f-d940-5edc-af04-b7544930bbd4",
+      "name": "[A1] Entrada prestadores",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "edificio"
+            },
+            {
+              "name": "id_reclamo"
+            },
+            {
+              "name": "categoria"
+            },
+            {
+              "name": "zona"
+            },
+            {
+              "name": "relato"
+            },
+            {
+              "name": "thread_ts"
+            },
+            {
+              "name": "canal_slack"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "211df0b0-833a-5b52-af22-f64a545c651c",
+      "name": "[A3] Validar y seleccionar prestador",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "'use strict';\nconst canon=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();\nfunction rubro(categoria,relato=''){const x=canon(categoria+' '+relato);if(/\\bgas\\b/.test(x))return 'gas';if(/agua|inund|cano|caneria|perdida/.test(x))return 'plomeria';if(/luz|electric|cortocircuit|chispa/.test(x))return 'electricidad';if(/ascensor/.test(x)&&/encerrad|detenid|trabad|atrapad|parad|averiad|no funciona/.test(x))return 'ascensor';return 'general'}\nfunction franja(instant){const hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',hourCycle:'h23'}).format(new Date(instant)));return hour>=8&&hour<20?'atencion':'guardia'}\nfunction prestador(rows,edificio,r,instant){const f=franja(instant);return rows.filter(x=>x.activo===true&&['emergencia','ambos'].includes(x.tipo)&&x.rubro===r&&(!x.edificio||x.edificio===edificio)&&[f,'ambas'].includes(x.franja)&&String(x.telegram_chat_id||'').trim()).sort((a,b)=>(Number(a.prioridad??Infinity)-Number(b.prioridad??Infinity))||String(a.id_prestador).localeCompare(String(b.id_prestador)))[0]||null}\nfunction clean(x){let s=String(x??'').replace(/[\\uE000\\uE001]/g,'');const saved=[];const protect=re=>{s=s.replace(re,v=>'\\uE000'+(saved.push(v)-1)+'\\uE001')};protect(/(?<![A-Za-z0-9_])\\d+-\\d+_\\d+(?![A-Za-z0-9_])/g);protect(/(?<![\\d.])\\d+\\.\\d+(?![\\d.])/g);s=s.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,'[dato]').replace(/(?:\\+?\\d[\\d\\s().-]{6,}\\d)/g,'[dato]').replace(/\\b\\d{1,3}(?:\\.\\d{3}){2}\\b/g,'[dato]');return s.replace(/\\uE000(\\d+)\\uE001/g,(_,i)=>saved[Number(i)]??'').slice(0,200)}\nfunction proveedores(rows,edificio,r){return rows.filter(x=>x.activo===true&&x.visible_vecinos===true&&x.edificio===edificio&&(!r||x.rubro===r)).slice(0,5)}\n\r\n\r\n\n'use strict';\n\nfunction preparar(d,rows,ahora){\n for(const k of ['traceId','edificio','id_reclamo','thread_ts','canal_slack'])if(typeof d[k]!=='string'||!d[k].trim())throw Error('Contrato incompleto: '+k);\n if(!/^\\d+\\.\\d+$/.test(d.thread_ts)||!/^C[A-Z0-9]+$/.test(d.canal_slack))throw Error('Hilo o canal inválido');\n if(typeof d.categoria!=='string'||(!d.categoria.trim()&&!String(d.relato||'').trim()))throw Error('Categoría y relato ausentes');\n if(!Array.isArray(rows))throw Error('Caché no disponible: falta implementar lectura filtrada');\n const fecha=new Date(ahora);if(!Number.isFinite(fecha.getTime()))throw Error('Hora inválida');\n const rubroBuscado=rubro(d.categoria,d.relato),franjaActual=franja(fecha),p=prestador(rows,d.edificio,rubroBuscado,fecha);\n const min=p&&p.plazo_min_prueba!=null&&p.plazo_min_prueba!==''?Number(p.plazo_min_prueba):franjaActual==='atencion'?120:360;\n if(!Number.isFinite(min)||min<=0)throw Error('Plazo de prueba inválido');\n return {traceId:d.traceId,edificio:d.edificio,id_reclamo:d.id_reclamo,thread_ts:d.thread_ts,canal_slack:d.canal_slack,rubro:rubroBuscado,franja:franjaActual,prestador:p,plazo_min:min,plazo_iso:new Date(fecha.getTime()+min*60000).toISOString()};\n}\nfunction normalizar(respuesta,plazo,ahora){const v=respuesta?.data?.['Decisión'];if(v==='Puedo ir')return 'puede_ir';if(v==='No puedo')return 'no_puede';if(Number.isFinite(Date.parse(plazo))&&new Date(ahora).getTime()>=Date.parse(plazo))return 'sin_respuesta';throw Error('Respuesta inválida antes del vencimiento')}\n\r\n\nconst input=$('[A1a] Fijar instante').first().json;const inputItems=$input.all();if(inputItems.length!==1||!Array.isArray(inputItems[0].json.records)||inputItems[0].json.records.length>1)throw Error('Respuesta de prestadores inválida');const raw=inputItems[0].json.records;if(raw.some(x=>!x.id||!x.fields))throw Error('Respuesta de prestadores inválida');const rows=raw.map(x=>({...x.fields,record_id:x.id}));const result=preparar(input,rows,new Date(input.instante));if(raw.length&&(!result.prestador||result.prestador.id_prestador!==raw[0].fields.id_prestador))throw Error('Prestador recibido fuera del filtro');return [{json:result}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f6e880a2-1c45-5a51-958e-d0876d34d553",
+      "name": "Nota [A] Consulta de prestadores",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ],
+      "parameters": {
+        "content": "## [A] Consulta de prestadores\nSelecciona prestador, consulta con plazo y comunica el resultado.\nMantiene la emergencia y sus avisos independientes.",
+        "width": 6500,
+        "height": 1000,
+        "color": 5
+      }
+    },
+    {
+      "id": "bfef1bdb-2e04-5ed8-833e-0bc81021a538",
+      "name": "[A2] Buscar prestadores de emergencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "url": "={{ (()=>{const d=$('[A1a] Fijar instante').first().json;const c=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();const x=c(d.categoria+' '+d.relato);const r=/\\bgas\\b/.test(x)?'gas':/agua|inund|cano|caneria|perdida/.test(x)?'plomeria':/luz|electric|cortocircuit|chispa/.test(x)?'electricidad':/ascensor/.test(x)&&/encerrad|detenid|trabad|atrapad|parad|averiad|no funciona/.test(x)?'ascensor':'general';const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',hourCycle:'h23'}).format(new Date(d.instante))),f=h>=8&&h<20?'atencion':'guardia';const q='AND({activo}=1,OR({tipo}=\\\"emergencia\\\",{tipo}=\\\"ambos\\\"),OR({edificio}='+JSON.stringify(String(d.edificio||''))+',{edificio}=\\\"\\\"),{rubro}='+JSON.stringify(r)+',OR({franja}=\\\"ambas\\\",{franja}='+JSON.stringify(f)+'),{telegram_chat_id}!=\\\"\\\",{prioridad}!=\\\"\\\")';return 'https://api.airtable.com/v0/appXXXXXXXXXXX001/tblXXXXXXXXXXX013?filterByFormula='+encodeURIComponent(q)+'&maxRecords=1&sort%5B0%5D%5Bfield%5D=prioridad&sort%5B0%5D%5Bdirection%5D=asc'})() }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f6f761d7-8a27-5f82-b944-532568ebaac5",
+      "name": "[A4] ¿Hay prestador?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.prestador }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "94ea2636-868b-5c0a-9f91-732007e51c7c",
+      "name": "[A5] Leer edificio",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX007"
+        },
+        "filterByFormula": "={{ '{codigo} = ' + JSON.stringify($('[A1] Entrada prestadores').first().json.edificio) }}",
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "081b27f1-44eb-5f13-b5d2-00a3631250f3",
+      "name": "[A6] Validar edificio y preparar detalle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "const d=$('[A3] Validar y seleccionar prestador').first().json;const a=$input.all().map(x=>x.json).filter(x=>Object.keys(x).length);if(a.length!==1||!a[0].id||!a[0].fields||a[0].fields.codigo!==d.edificio)throw Error('Edificio no encontrado o inválido');const e=a[0].fields;if(!e.nombre||(d.prestador&&!e.direccion))throw Error('Edificio sin nombre o dirección necesaria para avisar al prestador');const entrada=$('[A1] Entrada prestadores').first().json;const canon=x=>String(x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim();const z=canon(entrada.zona),zona=['palier','hall','ascensor','escalera','cochera','terraza','sum','parrilla','fachada','unidad','otra'].includes(z)?(z==='sum'?'SUM':z):'zona no informada';const cat=canon(entrada.categoria);const categoria=['mantenimiento','plomeria','electricidad','gas','ascensor','seguridad','inundacion','incendio','filtracion'].includes(cat)?cat:'emergencia';return [{json:{...d,nombre_edificio:String(e.nombre),direccion:String(e.direccion||''),zona,categoria}}];"
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[A1] Entrada prestadores').first().json.traceId }}",
+            "chat_id": "={{ $('[A3] Validar y seleccionar prestador').first().json.prestador.telegram_chat_id }}",
+            "texto": "={{ (()=>{const a=$('[A6] Validar edificio y preparar detalle').first().json,e=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),p=Object.fromEntries(new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return '🚨 Consulta de emergencia · '+e(a.nombre_edificio)+'\\n'+e(a.direccion)+' · '+e(a.zona)+'\\n'+e(a.categoria)+' · '+p.day+'/'+p.month+'/'+p.year+' '+p.hour+':'+p.minute+'\\n\\nConsulta informativa de la Administración. No es una orden de trabajo.'})() }}",
+            "teclado": "={{ !$json.registrado ? 'ninguno' : $json.consejo ? 'motivo_consejo' : 'motivo' }}",
+            "medio": "texto",
+            "reintentar": "no"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "6169f942-5798-5c70-bb1c-b694b9170b31",
+      "name": "[A7] Enviar detalle al prestador",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2400,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "chatId": "={{ $('[A3] Validar y seleccionar prestador').first().json.prestador.telegram_chat_id }}",
+        "message": "¿Podés acudir si la Administración te lo pide?",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Puedo ir",
+            "disapproveLabel": "No puedo"
+          }
+        },
+        "options": {
+          "appXXXXXXXXXXX003": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "atSpecifiedTime",
+              "maxDateAndTime": "={{ $('[A3] Validar y seleccionar prestador').first().json.plazo_iso }}"
+            }
+          }
+        }
+      },
+      "id": "f3e1f0fe-0baf-54e7-b19f-58a92a073274",
+      "name": "[A8] Esperar respuesta del prestador",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2700,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2e5dcb1b-23bf-5afb-9a29-5faf8fce1fb9",
+      "name": "[A9] Normalizar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "const p=$('[A3] Validar y seleccionar prestador').first().json;const v=$json.data?.approved;let respuesta;if(v===true)respuesta='puede_ir';else if(v===false)respuesta='no_puede';else if(Date.now()>=Date.parse(p.plazo_iso))respuesta='sin_respuesta';else throw Error('Respuesta inválida antes del vencimiento');return [{json:{...p,prestador_respuesta:respuesta,prestador_fecha_respuesta:new Date().toISOString()}}];"
+      }
+    },
+    {
+      "id": "729886fc-bbd9-5577-97fd-610201113aa2",
+      "name": "[N1] Preparar sin prestador",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        360
+      ],
+      "parameters": {
+        "jsCode": "const p=$('[A3] Validar y seleccionar prestador').first().json;return [{json:{...p,prestador_respuesta:'sin_prestador',prestador_fecha_respuesta:new Date().toISOString()}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "16a4c6e9-1864-51fa-b125-21cf1cf58d6a",
+      "name": "[R1] Buscar reclamo",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX001"
+        },
+        "filterByFormula": "={{ '{id_reclamo} = '+JSON.stringify($('[A1] Entrada prestadores').first().json.id_reclamo) }}",
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6b753e8d-8bba-5198-a29c-b7b6dd0eb7bf",
+      "name": "[R2] Validar reclamo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const raw=$input.all().map(x=>x.json).filter(x=>Object.keys(x).length),a=$('[A1] Entrada prestadores').first().json;if(raw.length!==1||!raw[0].id||!raw[0].fields||raw[0].fields.id_reclamo!==a.id_reclamo||raw[0].fields.edificio!==a.edificio)throw Error('Reclamo inválido');let result;try{result=$('[A9] Normalizar respuesta').first().json}catch{result=$('[N1] Preparar sin prestador').first().json}return [{json:{...result,record_id:raw[0].id,usuario_id:raw[0].fields.usuario?.[0]||''}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6011416e-f606-5387-92a4-7764b027c594",
+      "name": "[R3] Guardar respuesta",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX001"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('[R2] Validar reclamo').first().json.record_id }}",
+            "prestador_consultado": "={{ $('[R2] Validar reclamo').first().json.prestador?.id_prestador || null }}",
+            "prestador_respuesta": "={{ $('[R2] Validar reclamo').first().json.prestador_respuesta }}",
+            "prestador_fecha_respuesta": "={{ $('[R2] Validar reclamo').first().json.prestador_fecha_respuesta }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "type": "string"
+            },
+            {
+              "id": "prestador_consultado",
+              "displayName": "prestador_consultado",
+              "type": "string"
+            },
+            {
+              "id": "prestador_respuesta",
+              "displayName": "prestador_respuesta",
+              "type": "string"
+            },
+            {
+              "id": "prestador_fecha_respuesta",
+              "displayName": "prestador_fecha_respuesta",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('[A1] Entrada prestadores').first().json.canal_slack }}"
+        },
+        "text": "={{ (()=>{const mensaje=(()=>{const r=$('[R2] Validar reclamo').first().json;if(r.prestador_respuesta==='sin_prestador')return 'Sin prestador de '+r.rubro+' cargado para '+$('[A6] Validar edificio y preparar detalle').first().json.nombre_edificio;if(r.prestador_respuesta==='sin_respuesta')return 'Sin respuesta del prestador en '+(r.plazo_min===120?'2 h':r.plazo_min===360?'6 h':r.plazo_min+' min');const hora=new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());return String(r.prestador.nombre||'Prestador').replace(/[&<>]/g,'')+' respondió: '+(r.prestador_respuesta==='puede_ir'?'Puede ir':'No puede')+' · '+hora})();return mensaje+'\\ntraceId: '+$('[A1] Entrada prestadores').first().json.traceId})() }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('[A1] Entrada prestadores').first().json.thread_ts }}"
+            }
+          }
+        }
+      },
+      "id": "27df6877-be94-5aed-b550-80be0d371565",
+      "name": "[R4] Informar en hilo",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4200,
+        0
+      ],
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ff0437ef-2ade-58ea-9441-7c3c3fa0ee11",
+      "name": "[R5] ¿Puede ir?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4500,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('[R2] Validar reclamo').first().json.prestador_respuesta === 'puede_ir' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX003"
+        },
+        "id": "={{ $('[R2] Validar reclamo').first().json.usuario_id }}",
+        "options": {}
+      },
+      "id": "6577221e-1e8a-5e34-8348-314b302e0f9c",
+      "name": "[V1] Leer vecino",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4800,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e21ae6c9-d9c2-5b71-bebc-146e1886c3f9",
+      "name": "[V2] Validar vecino",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const f=$json.fields||{},r=$('[R2] Validar reclamo').first().json,id=String(f.telefono||'');if(!$json.id||$json.id!==r.usuario_id||f.activo!==true||f.edificio!==r.edificio||!/^\\d+$/.test(id))throw Error('Vecino inválido');return [{json:{chat_id:id,consejo:!!f.consejo_edificio}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[A1] Entrada prestadores').first().json.traceId }}",
+            "chat_id": "={{ $('[V2] Validar vecino').first().json.chat_id }}",
+            "texto": "Un prestador de emergencia confirmó que puede acudir. La Administración coordina la visita.",
+            "teclado": "={{ (()=>{try{return ($('[V2] Validar vecino').first().json.consejo)?'motivo_consejo':'motivo'}catch(e){return 'motivo'} })() }}",
+            "medio": "texto",
+            "reintentar": "si"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "20720d27-592f-5d91-83ce-4b3ed07074dc",
+      "name": "[V3] Avisar al vecino",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        5400,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "b6ed7f79-c72e-59a1-9416-ef5ecf81efde",
+      "name": "[Z1] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[A1] Entrada prestadores').first().json;return [{json:{status:'success',worker:'prestadores',traceId:a.traceId,data:{mensaje:'Consulta de prestador procesada'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "cf5d9793-472a-5740-8647-1578551e8597",
+      "name": "[Ee1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        600
+      ],
+      "parameters": {
+        "jsCode": "let a={};try{a=$('[A1] Entrada prestadores').first().json}catch{}const msg=String($json.error?.message||$json.error||$json.message||'Error').slice(0,300);return [{json:{traceId:String(a.traceId||''),workflow:{name:'Consorcio · Emergencias · Prestadores'},execution:{id:String($execution.id),lastNodeExecuted:$prevNode.name,error:{message:msg}}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000021"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "execution": "={{ $json.execution }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "object",
+              "display": true
+            },
+            {
+              "id": "execution",
+              "displayName": "execution",
+              "type": "object",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "bf28b387-e7c7-54d3-96f4-0606d33dfee0",
+      "name": "[Ee2] Delegar a Util · Errores",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4200,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d4ec74c6-e780-54df-8459-0ff8b6937cec",
+      "name": "[Ee3] Devolver error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4500,
+        600
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'error',worker:'prestadores',traceId:$('[Ee1] Armar error').first().json.traceId,data:{mensaje:'No se pudo completar la consulta al prestador.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A1] Entrada prestadores').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Emergencias · Prestadores"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[R3] Guardar respuesta"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "prestador_respuesta"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $('[R2] Validar reclamo').first().json.prestador_respuesta }}"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f0826a66-5159-5239-9355-26d3cc83651d",
+      "name": "[L1] Datos log resultado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4500,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "fd13c66a-b092-59fd-859f-f785f01d513d",
+      "name": "[L2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4800,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d4d810ba-bb0e-5977-bb40-442d7c808d25",
+      "name": "Título Prestadores",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -650
+      ],
+      "parameters": {
+        "content": "# Consorcio · Emergencias · Prestadores\nEtapa 08h · Consulta informativa, sin compromiso de contratación.",
+        "width": 1200,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "id": "56d44414-db94-5e25-b66b-a7a3ec79d304",
+      "name": "[R3a] Verificar respuesta guardada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4050,
+        180
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "const expected=$('[R2] Validar reclamo').first().json,f=$json.fields||{},prestador=expected.prestador?.id_prestador||'';if($json.id!==expected.record_id||f.prestador_respuesta!==expected.prestador_respuesta||String(f.prestador_consultado||'')!==prestador||Date.parse(f.prestador_fecha_respuesta||'')!==Date.parse(expected.prestador_fecha_respuesta||''))throw Error('No se verificó la respuesta guardada');return [{json:$json}];"
+      }
+    },
+    {
+      "id": "7fa4990d-18c8-504d-90d7-29938dfbd1be",
+      "name": "[A1a] Fijar instante",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        150,
+        180
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{...$input.first().json,instante:new Date().toISOString()}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblXXXXXXXXXXX003",
+          "mode": "list",
+          "cachedResultName": "Usuarios",
+          "cachedResultUrl": "https://airtable.com/appXXXXXXXXXXX001/tblXXXXXXXXXXX003"
+        },
+        "filterByFormula": "={{ (()=>{const t=String($('[A3] Validar y seleccionar prestador').first().json.prestador.telegram_chat_id||'');if(!/^\\d+$/.test(t))throw Error('Chat de prestador inválido');return 'AND({activo}=1,{telefono}='+t+')'})() }}",
+        "options": {}
+      },
+      "id": "2d1aaef5-3bfa-5cda-b869-3ac96e7cb23f",
+      "name": "[A4a] Buscar si prestador es vecino",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "80e9d3e8-5dab-5844-b6da-c4680db52af1",
+      "name": "[A4b] Validar vecino prestador",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "const a=$input.all().map(i=>i.json);if(a.some(x=>x.error)){return [{json:{registrado:true,consejo:false,lookup_error:true}}]}const rows=a.filter(x=>x.id&&x.fields?.activo&&Array.isArray(x.fields.unidad)&&x.fields.unidad.length===1);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields))||rows.length>1)throw Error('Respuesta de usuarios inválida');return [{json:{registrado:rows.length===1,consejo:!!rows[0]?.fields?.consejo_edificio}}];"
+      }
+    },
+    {
+      "id": "344aed0e-630b-5ae4-aa97-83ae60fad3a9",
+      "name": "[L-T1] Datos error consulta vecino",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        -180
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "if(!$json.lookup_error)return [];const a=$('[A1] Entrada prestadores').first().json;return [{json:{traceId:String(a.traceId||''),workflow:{name:'Consorcio · Emergencias · Prestadores'},execution:{id:String($execution.id),lastNodeExecuted:'[A4a] Buscar si prestador es vecino',error:{message:'No se pudo consultar si el prestador es vecino; se usó el teclado de motivo estándar'}}}}];"
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000021"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "execution": "={{ $json.execution }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "object",
+              "display": true
+            },
+            {
+              "id": "execution",
+              "displayName": "execution",
+              "type": "object",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "e4427d05-40ca-5128-8a6a-9c75fb1315a5",
+      "name": "[L-T2] Informar error consulta vecino",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2400,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "[A1] Entrada prestadores": {
+      "main": [
+        [
+          {
+            "node": "[A1a] Fijar instante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Buscar prestadores de emergencia": {
+      "main": [
+        [
+          {
+            "node": "[A3] Validar y seleccionar prestador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] Validar y seleccionar prestador": {
+      "main": [
+        [
+          {
+            "node": "[A5] Leer edificio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] ¿Hay prestador?": {
+      "main": [
+        [
+          {
+            "node": "[A4a] Buscar si prestador es vecino",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[N1] Preparar sin prestador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A5] Leer edificio": {
+      "main": [
+        [
+          {
+            "node": "[A6] Validar edificio y preparar detalle",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A6] Validar edificio y preparar detalle": {
+      "main": [
+        [
+          {
+            "node": "[A4] ¿Hay prestador?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A7] Enviar detalle al prestador": {
+      "main": [
+        [
+          {
+            "node": "[A8] Esperar respuesta del prestador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A8] Esperar respuesta del prestador": {
+      "main": [
+        [
+          {
+            "node": "[A9] Normalizar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[N1] Preparar sin prestador": {
+      "main": [
+        [
+          {
+            "node": "[R1] Buscar reclamo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A9] Normalizar respuesta": {
+      "main": [
+        [
+          {
+            "node": "[R1] Buscar reclamo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R1] Buscar reclamo": {
+      "main": [
+        [
+          {
+            "node": "[R2] Validar reclamo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R2] Validar reclamo": {
+      "main": [
+        [
+          {
+            "node": "[R3] Guardar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R3] Guardar respuesta": {
+      "main": [
+        [
+          {
+            "node": "[R3a] Verificar respuesta guardada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R4] Informar en hilo": {
+      "main": [
+        [
+          {
+            "node": "[R5] ¿Puede ir?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[V1] Leer vecino": {
+      "main": [
+        [
+          {
+            "node": "[V2] Validar vecino",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[V2] Validar vecino": {
+      "main": [
+        [
+          {
+            "node": "[V3] Avisar al vecino",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[V3] Avisar al vecino": {
+      "main": [
+        [
+          {
+            "node": "[Z1] Devolver salida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L1] Datos log resultado": {
+      "main": [
+        [
+          {
+            "node": "[L2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R5] ¿Puede ir?": {
+      "main": [
+        [
+          {
+            "node": "[V1] Leer vecino",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Z1] Devolver salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Delegar a Util · Errores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R3a] Verificar respuesta guardada": {
+      "main": [
+        [
+          {
+            "node": "[L1] Datos log resultado",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[R4] Informar en hilo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A1a] Fijar instante": {
+      "main": [
+        [
+          {
+            "node": "[A2] Buscar prestadores de emergencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Delegar a Util · Errores": {
+      "main": [
+        [
+          {
+            "node": "[Ee3] Devolver error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4a] Buscar si prestador es vecino": {
+      "main": [
+        [
+          {
+            "node": "[A4b] Validar vecino prestador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4b] Validar vecino prestador": {
+      "main": [
+        [
+          {
+            "node": "[L-T1] Datos error consulta vecino",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[A7] Enviar detalle al prestador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-T1] Datos error consulta vecino": {
+      "main": [
+        [
+          {
+            "node": "[L-T2] Informar error consulta vecino",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

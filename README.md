@@ -16,7 +16,7 @@ Chatbot de administración de un consorcio construido en n8n, proyecto integrado
 | 8 | Supervisor AI-as-a-Judge y prueba A/B | [entregable_08](entregable_08/) |
 | 9 | Gobernanza, costos y trazabilidad (traceId) | [entregable_09](entregable_09/) |
 | 10 | Brochure comercial de ConsorcioIA (PDF) | [entregable_10](entregable_10/) |
-| Final | Proyecto integrador | [final](final/) |
+| Final | ConsorcioIA 1.6: proyecto integrador, workflows y esquema | [final](final/) |
 
 ## Estructura de cada carpeta
 

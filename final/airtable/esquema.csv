@@ -1,0 +1,350 @@
+﻿base,tabla,campo,tipo,opciones
+principal,Unidades,id_unidad,multilineText,{}
+principal,Unidades,unidad,multilineText,{}
+principal,Unidades,piso,number,"{""precision"": 0}"
+principal,Unidades,departamento,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""A""}, {""color"": ""cyanLight2"", ""name"": ""B""}, {""color"": ""tealLight2"", ""name"": ""C""}]}"
+principal,Unidades,estado,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""Ocupada""}, {""color"": ""cyanLight2"", ""name"": ""Vacante""}]}"
+principal,Unidades,usuario,singleLineText,{}
+principal,Unidades,expensa,singleLineText,{}
+principal,Unidades,reclamos,singleLineText,{}
+principal,Unidades,reservas,singleLineText,{}
+principal,Unidades,Usuarios,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX001"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Usuarios""}"
+principal,Unidades,Reclamos 2,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX002"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Reclamos""}"
+principal,Unidades,Reservas 2,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX003"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Reservas""}"
+principal,Unidades,Expensas,singleLineText,{}
+principal,Unidades,Logs,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX004"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Logs""}"
+principal,Unidades,edificio,singleLineText,{}
+principal,Unidades,estado_expensas,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""al_dia""}, {""color"": ""grayLight2"", ""name"": ""con_deuda""}]}"
+principal,Usuarios,id_usuario,multilineText,{}
+principal,Usuarios,nombre,multilineText,{}
+principal,Usuarios,unidad,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX005"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Unidades""}"
+principal,Usuarios,tipo_usuario,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""Propietario""}, {""color"": ""cyanLight2"", ""name"": ""Inquilino""}]}"
+principal,Usuarios,telefono,number,"{""precision"": 0}"
+principal,Usuarios,email,email,{}
+principal,Usuarios,activo,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Usuarios,Reclamos,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX006"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Reclamos""}"
+principal,Usuarios,Reservas,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX007"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Reservas""}"
+principal,Usuarios,última interacción,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Usuarios,edificio,singleLineText,{}
+principal,Usuarios,consejo_edificio,singleLineText,{}
+principal,Reclamos,id_reclamo,multilineText,{}
+principal,Reclamos,unidad,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX008"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Unidades""}"
+principal,Reclamos,usuario,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX009"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Usuarios""}"
+principal,Reclamos,fecha_recepcion,dateTime,"{""dateFormat"": {""format"": ""M/D/YYYY"", ""name"": ""us""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""client""}"
+principal,Reclamos,mensaje_original,multilineText,{}
+principal,Reclamos,categoria,multilineText,{}
+principal,Reclamos,resumen_ia,multilineText,{}
+principal,Reclamos,prioridad,multilineText,{}
+principal,Reclamos,critico,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Reclamos,estado,multilineText,{}
+principal,Reclamos,responsable,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""Administración""}, {""color"": ""cyanLight2"", ""name"": ""encargado""}, {""color"": ""tealLight2"", ""name"": ""limpieza""}, {""color"": ""greenLight2"", ""name"": ""seguridad""}, {""color"": ""yellowLight2"", ""name"": ""mantenimiento""}, {""color"": ""orangeLight2"", ""name"": ""vecino""}, {""color"": ""redLight2"", ""name"": ""otro""}, {""color"": ""pinkLight2"", ""name"": ""sin_definir""}]}"
+principal,Reclamos,fecha_cierre,singleLineText,{}
+principal,Reclamos,traceId,singleLineText,{}
+principal,Reclamos,aprobado_por,singleLineText,{}
+principal,Reclamos,observacion,multilineText,{}
+principal,Reclamos,edificio,singleLineText,{}
+principal,Reclamos,zona,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""palier""}, {""color"": ""grayLight2"", ""name"": ""hall""}, {""color"": ""grayLight2"", ""name"": ""ascensor""}, {""color"": ""grayLight2"", ""name"": ""escalera""}, {""color"": ""grayLight2"", ""name"": ""cochera""}, {""color"": ""grayLight2"", ""name"": ""terraza""}, {""color"": ""grayLight2"", ""name"": ""SUM""}, {""color"": ""grayLight2"", ""name"": ""parrilla""}, {""color"": ""grayLight2"", ""name"": ""fachada""}, {""color"": ""grayLight2"", ""name"": ""unidad""}, {""color"": ""grayLight2"", ""name"": ""otra""}]}"
+principal,Reclamos,momento_hecho,singleLineText,{}
+principal,Reclamos,fotos_enviadas,number,"{""precision"": 0}"
+principal,Reclamos,origen,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""ConsorcioIA""}, {""color"": ""grayLight2"", ""name"": ""manual""}]}"
+principal,Reclamos,canal,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""telegram_texto""}, {""color"": ""grayLight2"", ""name"": ""telegram_voz""}, {""color"": ""grayLight2"", ""name"": ""telegram_archivo""}, {""color"": ""grayLight2"", ""name"": ""mail""}]}"
+principal,Reclamos,ultima_interaccion,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reclamos,decision,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""aprobado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}]}"
+principal,Reclamos,decidido_por,singleLineText,{}
+principal,Reclamos,fecha_decision,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reclamos,motivo_decision,multilineText,{}
+principal,Reclamos,version_asistente,singleLineText,{}
+principal,Reclamos,corregido,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Reclamos,evidencia_slack,multilineText,{}
+principal,Reclamos,visita_pactada,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reclamos,proveedor_asignado,singleLineText,{}
+principal,Reclamos,id_trabajo,singleLineText,{}
+principal,Reclamos,visita_notificada,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reclamos,prestador_consultado,singleLineText,{}
+principal,Reclamos,prestador_respuesta,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""puede_ir""}, {""color"": ""grayLight2"", ""name"": ""no_puede""}, {""color"": ""grayLight2"", ""name"": ""sin_respuesta""}, {""color"": ""grayLight2"", ""name"": ""sin_prestador""}]}"
+principal,Reclamos,prestador_fecha_respuesta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reservas,id_reserva,multilineText,{}
+principal,Reservas,unidad,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX010"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Unidades""}"
+principal,Reservas,usuario,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX011"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Usuarios""}"
+principal,Reservas,fecha,date,"{""dateFormat"": {""format"": ""l"", ""name"": ""local""}}"
+principal,Reservas,hora_inicio,singleLineText,{}
+principal,Reservas,hora_fin,singleLineText,{}
+principal,Reservas,estado,multilineText,{}
+principal,Reservas,fecha_solicitud,dateTime,"{""dateFormat"": {""format"": ""M/D/YYYY"", ""name"": ""us""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""client""}"
+principal,Reservas,aprobado_por,singleLineText,{}
+principal,Reservas,edificio,singleLineText,{}
+principal,Reservas,amenity,singleLineText,{}
+principal,Reservas,limpieza,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Reservas,cargo_limpieza,number,"{""precision"": 0}"
+principal,Reservas,observacion,multilineText,{}
+principal,Reservas,origen,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""ConsorcioIA""}, {""color"": ""grayLight2"", ""name"": ""manual""}]}"
+principal,Reservas,canal,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""telegram_texto""}, {""color"": ""grayLight2"", ""name"": ""telegram_voz""}, {""color"": ""grayLight2"", ""name"": ""telegram_archivo""}, {""color"": ""grayLight2"", ""name"": ""mail""}]}"
+principal,Reservas,ultima_interaccion,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reservas,decision,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""aprobado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}]}"
+principal,Reservas,decidido_por,singleLineText,{}
+principal,Reservas,fecha_decision,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reservas,motivo_decision,multilineText,{}
+principal,Reservas,version_asistente,singleLineText,{}
+principal,Reservas,corregido,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Conocimiento,id_conocimiento,multilineText,{}
+principal,Conocimiento,categoria,multilineText,{}
+principal,Conocimiento,tema,multilineText,{}
+principal,Conocimiento,contenido,multilineText,{}
+principal,Conocimiento,vigente,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Conocimiento,fecha_vigencia,date,"{""dateFormat"": {""format"": ""l"", ""name"": ""local""}}"
+principal,Logs,id_evento,multilineText,{}
+principal,Logs,timestamp,dateTime,"{""dateFormat"": {""format"": ""M/D/YYYY"", ""name"": ""us""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""client""}"
+principal,Logs,workflow,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""Gestion_Reclamos""}, {""color"": ""cyanLight2"", ""name"": ""Reserva_SUM""}, {""color"": ""tealLight2"", ""name"": ""Validacion_Pagos""}, {""color"": ""greenLight2"", ""name"": ""Clasificacion_IA""}]}"
+principal,Logs,tipo_evento,multilineText,{}
+principal,Logs,canal_origen,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""WhatsApp""}, {""color"": ""cyanLight2"", ""name"": ""Gmail""}]}"
+principal,Logs,id_externo,multilineText,{}
+principal,Logs,unidad,multipleRecordLinks,"{""inverseLinkFieldId"": ""fldXXXXXXXXXXX012"", ""isReversed"": false, ""prefersSingleRecordLink"": false, ""tabla_vinculada"": ""Unidades""}"
+principal,Logs,resultado,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""Exitoso""}, {""color"": ""cyanLight2"", ""name"": ""Derivado""}, {""color"": ""tealLight2"", ""name"": ""Error""}]}"
+principal,Logs,error_code,number,"{""precision"": 0}"
+principal,Logs,error_message,multilineText,{}
+principal,Logs,requiere_revision,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Responsable,nombre,singleLineText,{}
+principal,Responsable,telefono,number,"{""precision"": 0}"
+principal,Responsable,Activo,singleSelect,"{""choices"": [{""color"": ""blueLight2"", ""name"": ""True""}, {""color"": ""cyanLight2"", ""name"": ""False""}]}"
+principal,Consultas curso,Name,singleLineText,{}
+principal,Consultas curso,Notes,multilineText,{}
+principal,Consultas curso,Assignee,singleCollaborator,{}
+principal,Consultas curso,Status,singleSelect,"{""choices"": [{""color"": ""redLight2"", ""name"": ""Todo""}, {""color"": ""yellowLight2"", ""name"": ""In progress""}, {""color"": ""greenLight2"", ""name"": ""Done""}]}"
+principal,Consultas curso,Attachments,multipleAttachments,"{""isReversed"": false}"
+principal,Consultas curso,Attachment Summary,aiText,"{""prompt"": [""You are a professional document analyst specializing in summarizing content from various file types. Your task is to extract key points and provide a concise summary of the content found in the attached files. Ensure that the summary captures the main ideas and any important details without including unnecessary information.\n\nAnalyze the content of the attached files to identify the main themes and significant details. Summarize these points clearly and concisely, ensuring that the summary is informative and relevant to the document's purpose.\n\nFormat your response as plain text, keeping it concise and to the point. If you cannot summarize the content, output \""Unable to summarize the content.\"" Example: \""The document discusses the impact of climate change on polar bears, highlighting the loss of habitat and food sources.\"" (Real examples should be longer and more detailed.)\n\nFiles:\n"", {""field"": {""fieldId"": ""fldXXXXXXXXXXX013""}}], ""referencedFieldIds"": [""fldXXXXXXXXXXX013""]}"
+principal,Consultas curso,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""consulta""}, {""color"": ""grayLight2"", ""name"": ""boton""}, {""color"": ""grayLight2"", ""name"": ""calificacion""}, {""color"": ""blueLight2"", ""name"": ""no_soportado""}, {""color"": ""blueLight2"", ""name"": ""evidencia""}]}"
+principal,Consultas curso,evento_reclamo,singleLineText,{}
+principal,Consultas curso,evidencia_slack,multilineText,{}
+principal,Consultas curso,mensaje_fecha,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Consultas curso,accion_archivo,singleLineText,{}
+principal,Consultas curso,vence_archivo,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Consultas curso,hasta_message_id,number,"{""precision"": 0}"
+principal,Memoria,Session_ID,singleLineText,{}
+principal,Memoria,Fecha de actualización,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Memoria,Resumen consolidado,multilineText,{}
+principal,Memoria,Estado del caso,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""abierto""}, {""color"": ""grayLight2"", ""name"": ""en_revision""}, {""color"": ""grayLight2"", ""name"": ""resuelto""}, {""color"": ""grayLight2"", ""name"": ""derivado""}]}"
+principal,Memoria,Datos clave,multilineText,{}
+principal,Memoria,user_name,singleLineText,{}
+principal,Memoria,contador_mensajes,number,"{""precision"": 0}"
+principal,Memoria,motivo_activo,singleLineText,{}
+principal,Memoria,motivo_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Memoria,calificacion_pendiente,singleLineText,{}
+principal,Memoria,calificacion_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Memoria,ultimo_teclado,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Memoria,evidencia_pendiente,singleLineText,{}
+principal,Memoria,evidencia_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Memoria,pago_pendiente,singleLineText,{}
+principal,Contactos externos,email,email,{}
+principal,Contactos externos,nombre,singleLineText,{}
+principal,Contactos externos,primer contacto,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Contactos externos,último contacto,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Contactos externos,cantidad,number,"{""precision"": 0}"
+principal,Auditoria_QA,traceId,singleLineText,{}
+principal,Auditoria_QA,origen,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""manager""}, {""color"": ""grayLight2"", ""name"": ""qa_ab""}, {""color"": ""blueLight2"", ""name"": ""qa_ab_v1""}]}"
+principal,Auditoria_QA,arquitectura,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""A""}, {""color"": ""grayLight2"", ""name"": ""B""}, {""color"": ""grayLight2"", ""name"": ""produccion""}]}"
+principal,Auditoria_QA,pregunta,multilineText,{}
+principal,Auditoria_QA,respuesta,multilineText,{}
+principal,Auditoria_QA,exactitud,number,"{""precision"": 0}"
+principal,Auditoria_QA,veredicto,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""APROBADO""}, {""color"": ""grayLight2"", ""name"": ""CORREGIR""}, {""color"": ""grayLight2"", ""name"": ""ESCALAR""}]}"
+principal,Auditoria_QA,critica,multilineText,{}
+principal,Auditoria_QA,categoria_error,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""ninguno""}, {""color"": ""grayLight2"", ""name"": ""alucinacion""}, {""color"": ""grayLight2"", ""name"": ""fuera_de_alcance""}, {""color"": ""grayLight2"", ""name"": ""dato_faltante""}, {""color"": ""grayLight2"", ""name"": ""clasificacion""}, {""color"": ""grayLight2"", ""name"": ""tono""}, {""color"": ""grayLight2"", ""name"": ""formato""}, {""color"": ""grayLight2"", ""name"": ""riesgo_legal_o_dinero""}]}"
+principal,Auditoria_QA,intento,number,"{""precision"": 0}"
+principal,Auditoria_QA,tokens_entrada,number,"{""precision"": 0}"
+principal,Auditoria_QA,tokens_salida,number,"{""precision"": 0}"
+principal,Auditoria_QA,costo_usd,number,"{""precision"": 6}"
+principal,Auditoria_QA,latencia_ms,number,"{""precision"": 0}"
+principal,Auditoria_QA,fecha,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Auditoria_QA,modelo,singleLineText,{}
+principal,Auditoria_QA,modo,singleLineText,{}
+principal,Pagos,id_pago,singleLineText,{}
+principal,Pagos,traceId,singleLineText,{}
+principal,Pagos,usuario,singleLineText,{}
+principal,Pagos,unidad,singleLineText,{}
+principal,Pagos,periodo,singleLineText,{}
+principal,Pagos,nro_operacion,singleLineText,{}
+principal,Pagos,banco_origen,singleLineText,{}
+principal,Pagos,titular,singleLineText,{}
+principal,Pagos,validado_por,singleLineText,{}
+principal,Pagos,monto,number,"{""precision"": 2}"
+principal,Pagos,fecha_pago,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Pagos,confianza,number,"{""precision"": 2}"
+principal,Pagos,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""pendiente_validacion""}, {""color"": ""grayLight2"", ""name"": ""acreditado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}, {""color"": ""grayLight2"", ""name"": ""duplicado""}, {""color"": ""blueLight2"", ""name"": ""cancelado""}]}"
+principal,Pagos,motivo,multilineText,{}
+principal,Pagos,fecha_registro,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Pagos,observacion,multilineText,{}
+principal,Pagos,edificio,singleLineText,{}
+principal,Pagos,nombre_archivo,singleLineText,{}
+principal,Pagos,observacion_juez,multilineText,{}
+principal,Pagos,origen,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""ConsorcioIA""}, {""color"": ""grayLight2"", ""name"": ""manual""}]}"
+principal,Pagos,canal,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""telegram_texto""}, {""color"": ""grayLight2"", ""name"": ""telegram_voz""}, {""color"": ""grayLight2"", ""name"": ""telegram_archivo""}, {""color"": ""grayLight2"", ""name"": ""mail""}]}"
+principal,Pagos,ultima_interaccion,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Pagos,decision,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""aprobado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}]}"
+principal,Pagos,decidido_por,singleLineText,{}
+principal,Pagos,fecha_decision,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Pagos,motivo_decision,multilineText,{}
+principal,Pagos,version_asistente,singleLineText,{}
+principal,Pagos,corregido,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Administraciones,codigo,singleLineText,{}
+principal,Administraciones,nombre,singleLineText,{}
+principal,Administraciones,contacto,singleLineText,{}
+principal,Administraciones,telefono,singleLineText,{}
+principal,Administraciones,domicilio,singleLineText,{}
+principal,Edificios,codigo,singleLineText,{}
+principal,Edificios,nombre,singleLineText,{}
+principal,Edificios,direccion,singleLineText,{}
+principal,Edificios,administracion,singleLineText,{}
+principal,Edificios,pisos,number,"{""precision"": 0}"
+principal,Edificios,cantidad_uf,number,"{""precision"": 0}"
+principal,Edificios,tiene_encargado,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Edificios,limpieza_tercerizada,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Edificios,tiene_seguridad,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Edificios,tiene_camaras,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Edificios,restringe_morosos,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Edificios,canal_slack,singleLineText,{}
+principal,Edificios,jurisdiccion,singleLineText,{}
+principal,Amenities,nombre,singleLineText,{}
+principal,Amenities,edificio,singleLineText,{}
+principal,Amenities,amenity,singleLineText,{}
+principal,Amenities,permite_limpieza,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Amenities,costo_limpieza,number,"{""precision"": 0}"
+principal,Amenities,activo,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Trabajos,id_trabajo,singleLineText,{}
+principal,Trabajos,edificio,singleLineText,{}
+principal,Trabajos,titulo,singleLineText,{}
+principal,Trabajos,zona,singleLineText,{}
+principal,Trabajos,categoria,singleLineText,{}
+principal,Trabajos,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""planificado""}, {""color"": ""grayLight2"", ""name"": ""en_curso""}, {""color"": ""grayLight2"", ""name"": ""demorado""}, {""color"": ""grayLight2"", ""name"": ""terminado""}, {""color"": ""grayLight2"", ""name"": ""cancelado""}]}"
+principal,Trabajos,proveedor,singleLineText,{}
+principal,Trabajos,fecha_inicio,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Trabajos,fecha_estimada,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Trabajos,fecha_fin,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Trabajos,nota_publica,multilineText,{}
+principal,Trabajos,visible_vecinos,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Trabajos,id_presupuesto,singleLineText,{}
+principal,Trabajos,ultima_actualizacion,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Trabajos,traceId,singleLineText,{}
+principal,Trabajos,fecha_confirmada,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Presupuestos,id_presupuesto,singleLineText,{}
+principal,Presupuestos,edificio,singleLineText,{}
+principal,Presupuestos,titulo,singleLineText,{}
+principal,Presupuestos,descripcion,multilineText,{}
+principal,Presupuestos,proveedor,singleLineText,{}
+principal,Presupuestos,monto,number,"{""precision"": 2}"
+principal,Presupuestos,plazo_voto,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Presupuestos,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""en_votacion""}, {""color"": ""grayLight2"", ""name"": ""aprobado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}, {""color"": ""grayLight2"", ""name"": ""sin_mayoria""}, {""color"": ""grayLight2"", ""name"": ""cancelado""}]}"
+principal,Presupuestos,miembros,number,"{""precision"": 0}"
+principal,Presupuestos,mayoria,number,"{""precision"": 0}"
+principal,Presupuestos,votos_a_favor,number,"{""precision"": 0}"
+principal,Presupuestos,votos_en_contra,number,"{""precision"": 0}"
+principal,Presupuestos,fecha_resultado,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Presupuestos,resultado_notificado,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Presupuestos,slack_ts,singleLineText,{}
+principal,Presupuestos,id_trabajo,singleLineText,{}
+principal,Presupuestos,traceId,singleLineText,{}
+principal,Votos,id_voto,singleLineText,{}
+principal,Votos,id_presupuesto,singleLineText,{}
+principal,Votos,edificio,singleLineText,{}
+principal,Votos,chat_id,singleLineText,{}
+principal,Votos,nombre,singleLineText,{}
+principal,Votos,voto,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""a_favor""}, {""color"": ""grayLight2"", ""name"": ""en_contra""}, {""color"": ""grayLight2"", ""name"": ""sin_respuesta""}]}"
+principal,Votos,comentario,multilineText,{}
+principal,Votos,fecha_voto,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Votos,traceId,singleLineText,{}
+principal,Avisos,id_aviso,singleLineText,{}
+principal,Avisos,edificio,singleLineText,{}
+principal,Avisos,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""corte_servicio""}, {""color"": ""grayLight2"", ""name"": ""mudanza""}, {""color"": ""grayLight2"", ""name"": ""reunion""}, {""color"": ""grayLight2"", ""name"": ""obra""}, {""color"": ""grayLight2"", ""name"": ""general""}]}"
+principal,Avisos,titulo,singleLineText,{}
+principal,Avisos,texto,multilineText,{}
+principal,Avisos,fecha_envio,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Avisos,destinatarios,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""vecinos""}, {""color"": ""grayLight2"", ""name"": ""consejo""}]}"
+principal,Avisos,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""programado""}, {""color"": ""grayLight2"", ""name"": ""enviando""}, {""color"": ""grayLight2"", ""name"": ""enviado""}, {""color"": ""grayLight2"", ""name"": ""cancelado""}, {""color"": ""grayLight2"", ""name"": ""error""}]}"
+principal,Avisos,enviados,number,"{""precision"": 0}"
+principal,Avisos,fecha_enviado,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Avisos,traceId,singleLineText,{}
+principal,Avisos,observacion,multilineText,{}
+principal,Reportes,id_reporte,singleLineText,{}
+principal,Reportes,edificio,singleLineText,{}
+principal,Reportes,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""quincenal_admin""}, {""color"": ""grayLight2"", ""name"": ""quincenal_consejo""}, {""color"": ""grayLight2"", ""name"": ""traspaso""}]}"
+principal,Reportes,periodo_desde,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Reportes,periodo_hasta,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+principal,Reportes,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""enviando""}, {""color"": ""grayLight2"", ""name"": ""enviado""}, {""color"": ""grayLight2"", ""name"": ""error""}]}"
+principal,Reportes,slack_permalink,singleLineText,{}
+principal,Reportes,fecha_envio,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Reportes,traceId,singleLineText,{}
+principal,Reportes,observacion,multilineText,{}
+principal,Prestadores,id_prestador,singleLineText,{}
+principal,Prestadores,edificio,singleLineText,{}
+principal,Prestadores,nombre,singleLineText,{}
+principal,Prestadores,rubro,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""plomeria""}, {""color"": ""grayLight2"", ""name"": ""gas""}, {""color"": ""grayLight2"", ""name"": ""electricidad""}, {""color"": ""grayLight2"", ""name"": ""ascensor""}, {""color"": ""grayLight2"", ""name"": ""cerrajeria""}, {""color"": ""grayLight2"", ""name"": ""general""}]}"
+principal,Prestadores,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""emergencia""}, {""color"": ""grayLight2"", ""name"": ""proveedor""}, {""color"": ""grayLight2"", ""name"": ""ambos""}]}"
+principal,Prestadores,franja,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""atencion""}, {""color"": ""grayLight2"", ""name"": ""guardia""}, {""color"": ""grayLight2"", ""name"": ""ambas""}]}"
+principal,Prestadores,prioridad,number,"{""precision"": 0}"
+principal,Prestadores,telegram_chat_id,singleLineText,{}
+principal,Prestadores,telefono,singleLineText,{}
+principal,Prestadores,horario,singleLineText,{}
+principal,Prestadores,visible_vecinos,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Prestadores,activo,checkbox,"{""color"": ""greenBright"", ""icon"": ""check""}"
+principal,Prestadores,plazo_min_prueba,number,"{""precision"": 0}"
+principal,Prestadores,observacion,multilineText,{}
+principal,Pedidos,id_pedido,singleLineText,{}
+principal,Pedidos,edificio,singleLineText,{}
+principal,Pedidos,unidad,singleLineText,{}
+principal,Pedidos,chat_id,singleLineText,{}
+principal,Pedidos,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""llave_ingreso""}, {""color"": ""grayLight2"", ""name"": ""control_cochera""}, {""color"": ""grayLight2"", ""name"": ""otro""}]}"
+principal,Pedidos,cantidad,number,"{""precision"": 0}"
+principal,Pedidos,motivo_vecino,multilineText,{}
+principal,Pedidos,estado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""pendiente""}, {""color"": ""grayLight2"", ""name"": ""aprobado""}, {""color"": ""grayLight2"", ""name"": ""rechazado""}, {""color"": ""grayLight2"", ""name"": ""entregado""}, {""color"": ""grayLight2"", ""name"": ""cancelado""}]}"
+principal,Pedidos,decision,singleLineText,{}
+principal,Pedidos,decidido_por,singleLineText,{}
+principal,Pedidos,fecha_decision,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+principal,Pedidos,motivo_decision,multilineText,{}
+principal,Pedidos,cargo,number,"{""precision"": 2}"
+principal,Pedidos,traceId,singleLineText,{}
+principal,Pedidos,observacion,multilineText,{}
+sesiones,Consultas,Name,singleLineText,{}
+sesiones,Consultas,Notes,multilineText,{}
+sesiones,Consultas,Assignee,singleCollaborator,{}
+sesiones,Consultas,Status,singleSelect,"{""choices"": [{""color"": ""redLight2"", ""name"": ""Todo""}, {""color"": ""yellowLight2"", ""name"": ""In progress""}, {""color"": ""greenLight2"", ""name"": ""Done""}]}"
+sesiones,Consultas,Attachments,multipleAttachments,"{""isReversed"": false}"
+sesiones,Consultas,tipo,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""consulta""}, {""color"": ""grayLight2"", ""name"": ""boton""}, {""color"": ""grayLight2"", ""name"": ""calificacion""}, {""color"": ""blueLight2"", ""name"": ""no_soportado""}, {""color"": ""blueLight2"", ""name"": ""evidencia""}]}"
+sesiones,Consultas,evento_reclamo,singleLineText,{}
+sesiones,Consultas,evidencia_slack,multilineText,{}
+sesiones,Consultas,mensaje_fecha,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Consultas,accion_archivo,singleLineText,{}
+sesiones,Consultas,vence_archivo,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Consultas,hasta_message_id,number,"{""precision"": 0}"
+sesiones,Consultas,Attachment Summary,aiText,"{""prompt"": [""You are a professional document analyst specializing in summarizing content from various file types. Your task is to extract key points and provide a concise summary of the content found in the attached files. Ensure that the summary captures the main ideas and any important details without including unnecessary information.\n\nAnalyze the content of the attached files to identify the main themes and significant details. Summarize these points clearly and concisely, ensuring that the summary is informative and relevant to the document's purpose.\n\nFormat your response as plain text, keeping it concise and to the point. If you cannot summarize the content, output \""Unable to summarize the content.\"" Example: \""The document discusses the impact of climate change on polar bears, highlighting the loss of habitat and food sources.\"" (Real examples should be longer and more detailed.)\n\nFiles:\n"", {""field"": {""fieldId"": ""fldXXXXXXXXXXX014""}}], ""referencedFieldIds"": [""fldXXXXXXXXXXX014""]}"
+sesiones,Consultas,calificacion,number,"{""precision"": 0}"
+sesiones,Consultas,edificio,singleLineText,{}
+sesiones,Memoria,Session_ID,singleLineText,{}
+sesiones,Memoria,Fecha de actualización,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Memoria,Resumen consolidado,multilineText,{}
+sesiones,Memoria,Estado del caso,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""abierto""}, {""color"": ""grayLight2"", ""name"": ""en_revision""}, {""color"": ""grayLight2"", ""name"": ""resuelto""}, {""color"": ""grayLight2"", ""name"": ""derivado""}]}"
+sesiones,Memoria,Datos clave,multilineText,{}
+sesiones,Memoria,user_name,singleLineText,{}
+sesiones,Memoria,contador_mensajes,number,"{""precision"": 0}"
+sesiones,Memoria,motivo_activo,singleLineText,{}
+sesiones,Memoria,motivo_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Memoria,calificacion_pendiente,singleLineText,{}
+sesiones,Memoria,calificacion_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Memoria,ultimo_teclado,date,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}}"
+sesiones,Memoria,evidencia_pendiente,singleLineText,{}
+sesiones,Memoria,evidencia_hasta,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+sesiones,Memoria,pago_pendiente,singleLineText,{}
+logs,Logs,traceId,singleLineText,{}
+logs,Logs,timestamp,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+logs,Logs,workflow,singleLineText,{}
+logs,Logs,nodeName,singleLineText,{}
+logs,Logs,evento_log,singleLineText,{}
+logs,Logs,toolOutput,multilineText,{}
+logs,Logs,systemPromptSnapshot,singleLineText,{}
+logs,Logs,confidenceScore,number,"{""precision"": 2}"
+logs,Logs,veredicto,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""APROBADO""}, {""color"": ""grayLight2"", ""name"": ""CORREGIR""}, {""color"": ""grayLight2"", ""name"": ""ESCALAR""}]}"
+logs,Logs,resultado,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""success""}, {""color"": ""grayLight2"", ""name"": ""error""}, {""color"": ""grayLight2"", ""name"": ""pending""}]}"
+logs,Logs,json,multilineText,{}
+logs,Logs,canal_origen,singleSelect,"{""choices"": [{""color"": ""grayLight2"", ""name"": ""Telegram""}]}"
+logs,Logs,satisfaccion,number,"{""precision"": 0}"
+logs,Logs,decision,singleLineText,{}
+logs,Logs,decidido_por,singleLineText,{}
+logs,Logs,fecha_decision,dateTime,"{""dateFormat"": {""format"": ""YYYY-MM-DD"", ""name"": ""iso""}, ""timeFormat"": {""format"": ""HH:mm"", ""name"": ""24hour""}, ""timeZone"": ""America/Argentina/Buenos_Aires""}"
+logs,Logs,motivo_decision,multilineText,{}

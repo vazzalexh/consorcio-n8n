@@ -1,0 +1,1272 @@
+{
+  "id": "WF00000000000007",
+  "name": "Consorcio · Consejo · Voto",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "37e830ce-1bfd-5871-87c8-2e9ff3cafd0d",
+      "name": "[A1] Entrada voto",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "id_presupuesto"
+            },
+            {
+              "name": "edificio"
+            },
+            {
+              "name": "titulo"
+            },
+            {
+              "name": "descripcion"
+            },
+            {
+              "name": "proveedor"
+            },
+            {
+              "name": "monto",
+              "type": "number"
+            },
+            {
+              "name": "plazo_voto"
+            },
+            {
+              "name": "miembros",
+              "type": "number"
+            },
+            {
+              "name": "mayoria",
+              "type": "number"
+            },
+            {
+              "name": "canal_slack"
+            },
+            {
+              "name": "slack_ts"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "nombre"
+            },
+            {
+              "name": "nomina_json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "69950523-32b9-534d-badc-df4c4cd5bac6",
+      "name": "[A2] Validar contrato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const d=$json;if(!/^PR-[A-Za-z0-9-]+$/.test(String(d.id_presupuesto||''))||!/^\\d+$/.test(String(d.chat_id||''))||!d.traceId||!d.edificio||!Number.isFinite(Number(d.monto))||!Number.isFinite(Date.parse(d.plazo_voto||'')))throw Error('Contrato de voto inválido');let nomina;try{nomina=JSON.parse(d.nomina_json)}catch{throw Error('Nómina inválida')}if(!Array.isArray(nomina)||nomina.length!==Number(d.miembros)||!nomina.some(x=>String(x.chat_id)===String(d.chat_id))||new Set(nomina.map(x=>String(x.chat_id))).size!==nomina.length||Number(d.mayoria)!==Math.floor(nomina.length/2)+1)throw Error('Consejo inválido');return [{json:{...d,nomina}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[A1] Entrada voto').first().json.traceId }}",
+            "chat_id": "={{ $('[A2] Validar contrato').first().json.chat_id }}",
+            "texto": "={{ (()=>{const fecha=(s,dia=false,hora=false)=>{if(!s)return '';const raw=String(s);const dt=new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+'T12:00:00Z':raw);if(!Number.isFinite(dt.getTime()))throw Error('Fecha inválida');const opt={timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric',...(dia?{weekday:'long'}:{}),...(hora?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})};const p=Object.fromEntries(new Intl.DateTimeFormat('es-AR',opt).formatToParts(dt).map(x=>[x.type,x.value]));return (dia?p.weekday+' ':'')+p.day+'/'+p.month+'/'+p.year+(hora?' a las '+p.hour+':'+p.minute:'')};\nconst d=$('[A2] Validar contrato').first().json;const e=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return 'Presupuesto para votar · '+e(d.edificio)+'\\n'+e(d.titulo)+'\\n'+e(d.descripcion)+'\\nProveedor: '+e(d.proveedor)+'\\nMonto: $ '+e(d.monto)+'\\nPlazo para votar: '+e(fecha(d.plazo_voto,false,true))+'\\nSe aprueba por mayoría simple de los '+e(d.miembros)+' miembros del Consejo. El resultado se informa al cierre del plazo.'})() }}",
+            "teclado": "motivo_consejo",
+            "medio": "texto",
+            "reintentar": "si"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "1fb69d26-52f8-5919-aba5-f748ae03f58f",
+      "name": "[A3] Enviar detalle HTML",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "chatId": "={{ $('[A2] Validar contrato').first().json.chat_id }}",
+        "message": "={{ 'Para votar el presupuesto '+$('[A2] Validar contrato').first().json.id_presupuesto+', tocá el botón y completá el formulario.' }}",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decisión",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "A favor"
+                  },
+                  {
+                    "option": "En contra"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Comentario"
+            }
+          ]
+        },
+        "options": {
+          "messageButtonLabel": "Votar",
+          "responseFormTitle": "Votar presupuesto",
+          "responseFormButtonLabel": "Enviar voto",
+          "appXXXXXXXXXXX003": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "atSpecifiedTime",
+              "maxDateAndTime": "={{ $('[A2] Validar contrato').first().json.plazo_voto }}"
+            }
+          }
+        }
+      },
+      "id": "cd6b9290-64d7-52e0-8c59-936f2a2a5122",
+      "name": "[A4] Esperar voto",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f495e4c5-878f-5b78-8d0a-f297e1e16f1b",
+      "name": "[B1] Normalizar voto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const d=$('[A2] Validar contrato').first().json,x=$json.data||{},v=x['Decisión'];let voto;if(v==='A favor')voto='a_favor';else if(v==='En contra')voto='en_contra';else if(Date.now()>=Date.parse(d.plazo_voto))voto='sin_respuesta';else throw Error('Respuesta de voto inválida');return [{json:{id_voto:d.id_presupuesto+'-'+d.chat_id,id_presupuesto:d.id_presupuesto,edificio:d.edificio,chat_id:String(d.chat_id),nombre:d.nombre,voto,comentario:String(x.Comentario||'').slice(0,1000),fecha_voto:new Date().toISOString(),traceId:d.traceId}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX018"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_voto": "={{ $('[B1] Normalizar voto').first().json.id_voto }}",
+            "id_presupuesto": "={{ $('[B1] Normalizar voto').first().json.id_presupuesto }}",
+            "edificio": "={{ $('[B1] Normalizar voto').first().json.edificio }}",
+            "chat_id": "={{ $('[B1] Normalizar voto').first().json.chat_id }}",
+            "nombre": "={{ $('[B1] Normalizar voto').first().json.nombre }}",
+            "voto": "={{ $('[B1] Normalizar voto').first().json.voto }}",
+            "comentario": "={{ $('[B1] Normalizar voto').first().json.comentario }}",
+            "fecha_voto": "={{ $('[B1] Normalizar voto').first().json.fecha_voto }}",
+            "traceId": "={{ $('[B1] Normalizar voto').first().json.traceId }}"
+          },
+          "matchingColumns": [
+            "id_voto"
+          ],
+          "schema": [
+            {
+              "id": "id_voto",
+              "displayName": "id_voto",
+              "type": "string"
+            },
+            {
+              "id": "id_presupuesto",
+              "displayName": "id_presupuesto",
+              "type": "string"
+            },
+            {
+              "id": "edificio",
+              "displayName": "edificio",
+              "type": "string"
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string"
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "type": "string"
+            },
+            {
+              "id": "voto",
+              "displayName": "voto",
+              "type": "string"
+            },
+            {
+              "id": "comentario",
+              "displayName": "comentario",
+              "type": "string"
+            },
+            {
+              "id": "fecha_voto",
+              "displayName": "fecha_voto",
+              "type": "string"
+            },
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "efdb9603-ff29-55da-bfa1-f8837707bda0",
+      "name": "[B2] Registrar voto",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2500,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0d4548b0-581c-5f07-a43a-314e5011f67b",
+      "name": "[Ee1] Armar error voto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{traceId:(()=>{try{return $('[A1] Entrada voto').first().json.traceId||'sin-traceId'}catch{return 'sin-traceId'}})(),bloque:'Consejo Voto',nodo:$prevNode.name,mensaje:String($json.error?.message||$json.message||'Error de ejecución').slice(0,300)}}];"
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'bloque: '+$json.bloque+' | nodo: '+$json.nodo+' | error: '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "0b1597b4-5d1f-54e3-bd31-dccea3cf864f",
+      "name": "[Ee2] Avisar error voto",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        300,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8c772ad6-c05d-5eb3-aa09-d3aa39a01e1b",
+      "name": "[Ze1] Devolver error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'error',worker:'consejo_voto',traceId:(()=>{try{return $('[A1] Entrada voto').first().json.traceId||'sin-traceId'}catch{return 'sin-traceId'}})(),data:{mensaje:'No se pudo procesar el voto.'}}}];"
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A2] Validar contrato').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Consejo · Voto"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[A3] Enviar detalle HTML"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "detalle_presupuesto_enviado"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'Presupuesto: '+$('[A2] Validar contrato').first().json.id_presupuesto }}"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ee24ea79-7d1e-594a-ae4a-20c4a2a263cc",
+      "name": "[L-A1] Datos log voto",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        600,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "aef102b0-1cb5-59b1-8f7e-73072a1feef2",
+      "name": "[L-A2] Util · Log voto",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        900,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A2] Validar contrato').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Consejo · Voto"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[A4] Esperar voto"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "voto_enviado"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'Presupuesto: '+$('[A2] Validar contrato').first().json.id_presupuesto }}"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "49402b87-7158-5731-9ab6-b96da9028dda",
+      "name": "[L-S1] Datos log voto",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "cd34459c-46e2-5a99-b418-c4428dbd857d",
+      "name": "[L-S2] Util · Log voto",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1500,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A2] Validar contrato').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Consejo · Voto"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[B2] Registrar voto"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "voto_registrado"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'Presupuesto: '+$('[A2] Validar contrato').first().json.id_presupuesto }}"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3a856ea7-48b9-5770-b29c-775aac5110fa",
+      "name": "[L-B1] Datos log voto",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2500,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "52f338ad-66e9-5b2e-9e0e-3a86a1b915a2",
+      "name": "[L-B2] Util · Log voto",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2800,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6555c2e6-875f-5ca7-af42-d7a969687dc1",
+      "name": "Nota [A] Voto",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -260
+      ],
+      "parameters": {
+        "content": "## [A] Envío y espera\nDetalle por Telegram HTML. Send and Wait usa Markdown fijo sin formato; excepción aprobada por Alex.\nAl vencer, salida vacía normalizada para procesar sin respuesta.",
+        "width": 1950,
+        "height": 800,
+        "color": 4
+      }
+    },
+    {
+      "id": "400ccaa9-5716-5d5a-81f0-eae2c03126da",
+      "name": "Nota [B] Registro de voto",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2120,
+        -260
+      ],
+      "parameters": {
+        "content": "## [B] Registro de voto\nCada ejecución guarda su voto y confirma al miembro.\nEl resultado se informa al cierre del plazo.",
+        "width": 2100,
+        "height": 800,
+        "color": 5
+      }
+    },
+    {
+      "id": "f3b3b527-0d19-5c14-95c8-d47aad9e125d",
+      "name": "Título Consejo Voto",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -650
+      ],
+      "parameters": {
+        "content": "# Consorcio · Consejo · Voto\nEtapa 08f: votación por presupuesto.",
+        "width": 1200,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $('[B1] Normalizar voto').first(0,0).json.voto !== 'sin_respuesta' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cf07e898-32d7-51dd-9ffa-0bd78ed8fb6b",
+      "name": "[B3] ¿Voto respondido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[A1] Entrada voto').first().json.traceId }}",
+            "chat_id": "={{ $('[A2] Validar contrato').first().json.chat_id }}",
+            "texto": "={{ (()=>{const fecha=(s)=>{const d=new Date(s);if(!Number.isFinite(d.getTime()))throw Error('Fecha inválida');const p=Object.fromEntries(new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',weekday:'long',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));return p.weekday+' '+p.day+'/'+p.month+'/'+p.year+' a las '+p.hour+':'+p.minute};return 'Tu voto quedó registrado. El resultado se informa al cierre de la votación, el '+fecha($('[A2] Validar contrato').first(0,0).json.plazo_voto)+'.'})() }}",
+            "teclado": "motivo_consejo",
+            "medio": "texto",
+            "reintentar": "si"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "b9eb0554-71db-5fe5-94ca-e8b8edeb4363",
+      "name": "[B4] Confirmar voto",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3100,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1842b1d3-efd6-582b-a4d5-d120aa99e66d",
+      "name": "[Z1] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const d=$('[A2] Validar contrato').first(0,0).json;return [{json:{status:'success',worker:'consejo_voto',traceId:d.traceId,data:{mensaje:'Voto registrado'}}}];"
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada voto": {
+      "main": [
+        [
+          {
+            "node": "[A2] Validar contrato",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Validar contrato": {
+      "main": [
+        [
+          {
+            "node": "[A3] Enviar detalle HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] Enviar detalle HTML": {
+      "main": [
+        [
+          {
+            "node": "[A4] Esperar voto",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-A1] Datos log voto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] Esperar voto": {
+      "main": [
+        [
+          {
+            "node": "[B1] Normalizar voto",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-S1] Datos log voto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Normalizar voto": {
+      "main": [
+        [
+          {
+            "node": "[B2] Registrar voto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] Registrar voto": {
+      "main": [
+        [
+          {
+            "node": "[B3] ¿Voto respondido?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-B1] Datos log voto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee1] Armar error voto": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Avisar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-A1] Datos log voto": {
+      "main": [
+        [
+          {
+            "node": "[L-A2] Util · Log voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-S1] Datos log voto": {
+      "main": [
+        [
+          {
+            "node": "[L-S2] Util · Log voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-B1] Datos log voto": {
+      "main": [
+        [
+          {
+            "node": "[L-B2] Util · Log voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Avisar error voto": {
+      "main": [
+        [
+          {
+            "node": "[Ze1] Devolver error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3] ¿Voto respondido?": {
+      "main": [
+        [
+          {
+            "node": "[B4] Confirmar voto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Z1] Devolver salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B4] Confirmar voto": {
+      "main": [
+        [
+          {
+            "node": "[Z1] Devolver salida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error voto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Z1] Devolver salida": {}
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

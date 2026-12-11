@@ -1,0 +1,374 @@
+{
+  "id": "WF00000000000008",
+  "name": "Consorcio · Util · Vencimiento de evidencia",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "9d40896f-877a-5372-b9e6-96aeca58c56c",
+      "name": "[A0] Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "2b606717-2896-5a71-b08e-bd2fd44af822",
+      "name": "[A1] Esperar vencimiento",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $json.hasta }}"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX002"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX005"
+        },
+        "filterByFormula": "={{ '{Session_ID} = '+JSON.stringify($('[A0] Entrada').first().json.persona) }}",
+        "options": {}
+      },
+      "id": "da695c65-7a38-5de6-b351-c3e83a413ddb",
+      "name": "[A2] Leer memoria",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "57a0fb36-af43-5aaf-b75e-38fa1f3b8cbb",
+      "name": "[A3] Validar vencimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const req=$('[A0] Entrada').first().json,rows=$input.all().map(x=>x.json).filter(x=>Object.keys(x).length);if(rows.length>1||rows.some(x=>!x.id||!x.fields))throw Error('Memoria de evidencia inválida');const f=rows[0]?.fields||{};let marca=null;if(f.evidencia_pendiente){try{marca=JSON.parse(f.evidencia_pendiente)}catch{throw Error('Marca de evidencia inválida')}}const vence=Date.parse(req.hasta||'');if(!Number.isFinite(vence))throw Error('Vencimiento inválido');const same=marca?.evento===req.evento&&Date.parse(marca?.vence||'')===vence&&Date.parse(f.evidencia_hasta||'')===vence;return [{json:{limpiar:!!same&&vence<=Date.now(),persona:req.persona,evento:req.evento}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.limpiar === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ca99e0cd-c9b0-561d-8770-59e1a85a354f",
+      "name": "[A4] ¿Marca vencida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX002"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX005"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Session_ID": "={{ $('[A0] Entrada').first().json.persona }}",
+            "evidencia_pendiente": "={{ null }}",
+            "evidencia_hasta": "={{ null }}"
+          },
+          "matchingColumns": [
+            "Session_ID"
+          ],
+          "schema": [
+            {
+              "id": "Session_ID",
+              "displayName": "Session_ID",
+              "type": "string"
+            },
+            {
+              "id": "evidencia_pendiente",
+              "displayName": "evidencia_pendiente",
+              "type": "string"
+            },
+            {
+              "id": "evidencia_hasta",
+              "displayName": "evidencia_hasta",
+              "type": "dateTime"
+            }
+          ]
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "0542e9b5-ccac-5fde-a88d-9105d7c5f1a0",
+      "name": "[A5] Limpiar evidencia",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "023e9aac-0cf4-52af-bf92-9a1a095bcf59",
+      "name": "[A6] Verificar limpieza",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "if(!$json.id||!$json.fields||$json.fields.evidencia_pendiente!=null||$json.fields.evidencia_hasta!=null)throw Error('No se pudo limpiar evidencia vencida');return [{json:{ok:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "93519431-ec0d-5480-adb6-c19fae591fdc",
+      "name": "[Ae1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[A0] Entrada').first().json;return [{json:{traceId:a.traceId||'',mensaje:String($json.error?.message||$json.message||'Error de vencimiento').slice(0,250),nodo:$prevNode.name,bloque:'Evidencia'}}];"
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'bloque: '+$json.bloque+' | nodo: '+$json.nodo+' | error: '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "eddfa51f-bb71-50c8-bd37-949ff1843d1c",
+      "name": "[Ae2] Avisar error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1500,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ce136cab-7e3c-58e8-9033-a81469e57176",
+      "name": "Nota [A] Vencimiento",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -200
+      ],
+      "parameters": {
+        "content": "## [A] Vencimiento de evidencia\nEspera hasta el plazo y limpia solo el evento que sigue vigente.\nNo sondea Airtable ni usa binarios.",
+        "width": 2200,
+        "height": 700,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "[A0] Entrada": {
+      "main": [
+        [
+          {
+            "node": "[A1] Esperar vencimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A1] Esperar vencimiento": {
+      "main": [
+        [
+          {
+            "node": "[A2] Leer memoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Leer memoria": {
+      "main": [
+        [
+          {
+            "node": "[A3] Validar vencimiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ae1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] Validar vencimiento": {
+      "main": [
+        [
+          {
+            "node": "[A4] ¿Marca vencida?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ae1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] ¿Marca vencida?": {
+      "main": [
+        [
+          {
+            "node": "[A5] Limpiar evidencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[A5] Limpiar evidencia": {
+      "main": [
+        [
+          {
+            "node": "[A6] Verificar limpieza",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ae1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A6] Verificar limpieza": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[Ae1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ae1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ae2] Avisar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

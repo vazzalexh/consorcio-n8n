@@ -1,0 +1,1720 @@
+{
+  "id": "WF00000000000024",
+  "name": "Consorcio · Voz",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "e6763f3e-0dc5-52da-b1aa-02bc493a5110",
+      "name": "[A1] Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        40,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "operacion"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "file_id"
+            },
+            {
+              "name": "texto"
+            },
+            {
+              "name": "caption"
+            },
+            {
+              "name": "mostrar_teclado",
+              "type": "boolean"
+            },
+            {
+              "name": "preguntar_evidencia",
+              "type": "boolean"
+            },
+            {
+              "name": "es_consejo",
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0de51b71-9a0f-5695-946d-cce35f6a046b",
+      "name": "[A2] Operación",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.operacion }}",
+                    "rightValue": "transcribir",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "99011047-b833-4c0e-bce1-96b934729bc0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "transcribir"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.operacion }}",
+                    "rightValue": "hablar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "077c4bf0-9732-4d94-bdb0-1b6bd89f6ce1"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hablar"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7073d6a4-1849-5eff-9092-85045b0eaab9",
+      "name": "[B1] Descargar audio",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4270,
+        -180
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.file_id }}",
+        "download": true,
+        "binaryPropertyName": "data"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "3bd583a9-5112-5280-821c-1e789967f320",
+      "name": "[B2] Preparar audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4570,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "const b=$input.first().binary?.data;if(!b)throw new Error('Audio ausente');return [{json:{},binary:{data:{...b,fileName:'audio.ogg',mimeType:'audio/ogg'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d65884fc-ae15-5367-9bc2-6aa88131e8fb",
+      "name": "[B3] Whisper (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4870,
+        -180
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-large-v3"
+            },
+            {
+              "name": "language",
+              "value": "es"
+            },
+            {
+              "name": "response_format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "credentials": {
+        "groqApi": {
+          "id": null,
+          "name": "Groq account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2eaee596-1d4c-5c5e-9b38-9cb45f8b5148",
+      "name": "[B4] Descartar audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5170,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{texto:String($json.text||'').trim()}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "823b5c7a-9635-5585-a5c6-a3b2980f1141",
+      "name": "[B5] ¿Transcripción válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5470,
+        -180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdf5ab4f-5047-4ed7-ac21-d8f5c722d931",
+              "leftValue": "={{ (() => {const s=String($json.texto||'').trim();const n=s.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();return n.replace(/\\s/g,'').length>=3&&!/^(eh+|ah+|mm+|uh+|gracias por ver el video|subtitulos (?:realizados )?por la comunidad de amara org)$/.test(n);})() }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8dc0c2fc-a292-51a5-a51c-6da11881c846",
+      "name": "[B6] Resultado transcripción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5770,
+        -270
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'success',worker:'voz',traceId:$('[L0] Versiones').first().json.traceId,data:{texto:$json.texto,mensaje:''}}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "1055f5ee-3f9b-5c43-af2a-17fd34528259",
+      "name": "[B7] Audio ininteligible",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5770,
+        -90
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'error',worker:'voz',traceId:$('[L0] Versiones').first().json.traceId,data:{texto:'',mensaje:'No pude entender el audio, ¿podés escribirlo o grabarlo de nuevo?'}}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "ca147f5b-88aa-5eae-8efd-32ec1df499e7",
+      "name": "[C1] Recortar a 200",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6210,
+        180
+      ],
+      "parameters": {
+        "jsCode": "let s=String($json.texto||'').replace(/^\\s*Fuente:.*$/gim,'').replace(/https?:\\/\\/\\S+|www\\.\\S+/gi,'').replace(/\\([^)]*(?:art[ií]culo|secci[oó]n|fuente|reglamento|\\.md)[^)]*\\)/gi,'').replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D]/gu,'').replace(/[#*•▪◦]/g,'').replace(/^\\s*[-–—]\\s+/gm,'').replace(/\\s+/g,' ').trim();if(s.length>200){let cut=s.slice(0,201);let p=cut.lastIndexOf('. ');if(p>=40){s=cut.slice(0,p+1).trim();}else{p=cut.lastIndexOf(' ');s=cut.slice(0,p>0?p:200).trim();}}return [{json:{texto:s}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c6dd469b-c232-5dd1-9be1-c1edcc61fa93",
+      "name": "[C2] ElevenLabs",
+      "type": "@elevenlabs/n8n-nodes-elevenlabs.elevenLabs",
+      "typeVersion": 1,
+      "position": [
+        6510,
+        180
+      ],
+      "parameters": {
+        "resource": "speech",
+        "operation": "textToSpeech",
+        "voice": {
+          "__rl": true,
+          "mode": "id",
+          "value": "VOICE_ID"
+        },
+        "text": "={{ $json.texto }}",
+        "additionalOptions": {
+          "model": {
+            "__rl": true,
+            "mode": "id",
+            "value": "eleven_multilingual_v2"
+          },
+          "outputFormat": "mp3_44100_128",
+          "voiceSettings": "{\"stability\":0.6,\"similarity_boost\":0.75}"
+        }
+      },
+      "credentials": {
+        "elevenLabsApi": {
+          "id": null,
+          "name": "ElevenLabs node"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d865d393-fa9b-5bf1-9f8f-27bd5dd1fd50",
+      "name": "[C3] Enviar audio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        6810,
+        180
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[L0] Versiones').first().json.traceId }}",
+            "chat_id": "={{ $('[L0] Versiones').first().json.chat_id }}",
+            "texto": "={{ String($('[L0] Versiones').first().json.caption || '').slice(0,1024).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+            "teclado": "={{ (()=>{const d=$('[L0] Versiones').first().json;return d.preguntar_evidencia?'foto':d.es_consejo?'motivo_consejo':'motivo'})() }}",
+            "medio": "audio",
+            "reintentar": "si"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e30ecab0-eeb0-563b-9169-15fd0df40bf6",
+      "name": "[C4] Descartar audio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7110,
+        180
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'success',worker:'voz',traceId:$('[L0] Versiones').first().json.traceId,data:{mensaje:''}}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "93192954-fa56-50ce-b42f-5f08cf93c5f5",
+      "name": "[Xe1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7550,
+        520
+      ],
+      "parameters": {
+        "jsCode": "const x=$json.error||$json;const t=String((typeof x==='string'?x:(x.message||x.description||x.error||$json.message))||'Error de voz');const e=$prevNode.name;return [{json:{status:'error',worker:'voz',traceId:$('[L0] Versiones').first().json.traceId,data:{mensaje:e.includes('ElevenLabs')&&/quota|cuota|401|402|429|unauthorized|credit/i.test(JSON.stringify(x))?'Cuota de ElevenLabs agotada o credencial inválida':t.slice(0,250)},nodo:e}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "a1669885-8bed-51a7-8f69-fcf83fbf8034",
+      "name": "[Xe2] Avisar errores",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        7850,
+        520
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Voz | '+$json.nodo+' | '+$json.data.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "aec45f9a-ee98-54e6-b1de-57efe74d8e1f",
+      "name": "[Xe3] Contingencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8150,
+        520
+      ],
+      "parameters": {
+        "jsCode": "const j=$('[Xe1] Armar error').first().json;return [{json:{status:'error',worker:'voz',traceId:j.traceId,data:{mensaje:j.data.mensaje}}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "b648c2c8-f9e4-51b8-bc32-98c8e7115758",
+      "name": "Nota título",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -740
+      ],
+      "parameters": {
+        "content": "# Consorcio · Voz\nEntregable 6: transcripción y respuesta en audio.",
+        "height": 160,
+        "width": 650,
+        "color": 7
+      }
+    },
+    {
+      "id": "46f40320-ea5e-5520-b5ba-b728b3735f74",
+      "name": "Nota [A] Operación",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "content": "## [A] Operación\nRecibe los campos mínimos y selecciona transcripción o voz.\nVersión de prompt: n/a.",
+        "height": 180,
+        "width": 840,
+        "color": 1
+      }
+    },
+    {
+      "id": "0b481e01-d3ef-51ff-955d-3fbf5e75405f",
+      "name": "Nota [B] Transcripción",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4230,
+        -310
+      ],
+      "parameters": {
+        "content": "## [B] Transcripción\nDescarga el audio, usa Whisper y descarta el binario.\nValida que el resultado sea inteligible.",
+        "height": 360,
+        "width": 1740,
+        "color": 3
+      }
+    },
+    {
+      "id": "7131e0e6-fb88-5548-a054-37a6cbc26645",
+      "name": "Nota [C] Voz",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6170,
+        140
+      ],
+      "parameters": {
+        "content": "## [C] Respuesta en voz\nLimpia el texto, sintetiza y envía el audio por Telegram.",
+        "height": 180,
+        "width": 1140,
+        "color": 7
+      }
+    },
+    {
+      "id": "e5320778-705d-5815-9711-d7d0d61a48e9",
+      "name": "Nota [X] Errores",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7510,
+        480
+      ],
+      "parameters": {
+        "content": "## [X] Errores\nAvisa por Slack sin adjuntar audio y devuelve contingencia.",
+        "height": 180,
+        "width": 840,
+        "color": 6
+      }
+    },
+    {
+      "id": "3b04aa76-bc1f-5910-951e-e38dea1d4ae9",
+      "name": "Nota compliance",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        700
+      ],
+      "parameters": {
+        "content": "## Compliance\nLos audios no se almacenan: este workflow no guarda ejecuciones y descarta cada binario después de usarlo.",
+        "height": 180,
+        "width": 700,
+        "color": 6
+      }
+    },
+    {
+      "id": "dcd9d64b-ffa9-5168-8d8f-e7222c928971",
+      "name": "[L0] Versiones",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1080,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ee798339-39ca-466f-9334-2fe610a7f151",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $json.traceId || 'sin-traceId-'+$execution.id }}"
+            },
+            {
+              "id": "7751281a-8e5a-4915-82ba-4e768fa8d7fd",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "n/a"
+            },
+            {
+              "id": "bed56682-cdb7-48ce-b07c-52fc56b8b0a1",
+              "name": "_traceIdAusente",
+              "type": "boolean",
+              "value": "={{ !$json.traceId }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "fbbc3832-f36f-526e-bad1-197053df230b",
+      "name": "[Le0] ¿Falta traceId?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1130,
+        -700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdf5ab4f-5047-4ed7-ac21-d8f5c722d931",
+              "leftValue": "={{ $json._traceIdAusente }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'No llegó traceId en '+$workflow.name+'; se usó un identificador alternativo.\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "556b03cb-2681-5101-9449-07792df61388",
+      "name": "[Le1] Avisar traceId ausente",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1430,
+        -700
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0c6bd302-c5e1-5f07-8c20-6c849d873222",
+      "name": "[L-B0] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3580,
+        -90
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "c6c66eb4-27cb-57ac-b43a-ea7ef759b54b",
+      "name": "[L-B1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3530,
+        -290
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca61cde7-6fa9-4a52-9dc0-f44a793733d5",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "481e8613-dde0-4c72-962b-53a0acee8f81",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Voz"
+            },
+            {
+              "id": "4a9e45ba-158a-4207-bcce-8af0179c7ff5",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[B6]"
+            },
+            {
+              "id": "09a464ea-f422-42e7-86dd-9db6255c2db1",
+              "name": "evento_log",
+              "type": "string",
+              "value": "voz_transcribir"
+            },
+            {
+              "id": "d25c898e-c704-44dd-867c-e0c46ee3f3ae",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'operación: transcribir | caracteres: '+String($json.data.texto||'').length+' | resultado: success' }}"
+            },
+            {
+              "id": "ff8b6c07-5d4c-4f19-90d7-3a8ddaf1d6c3",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "acb60b46-0aaf-46a0-9ff6-e061feb8606a",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "eb596f2f-6bfa-48c4-80aa-f72bd0991d01",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "85083d83-cb84-4490-9bfc-b680a654e1cc",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "65a6503d-7e49-558f-86da-6067d7066429",
+      "name": "[L-B2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3830,
+        -290
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "480f7a2a-4506-5bdb-b7fb-731bf2234aec",
+      "name": "[L-C0] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2980,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "4049c114-29a4-5959-8223-1e912fad1278",
+      "name": "[L-C1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2930,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "997e7524-39f0-492f-88ca-e594b077a963",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "d8e4b1e2-ea61-4fcf-be2d-b0c8bb828a5b",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Voz"
+            },
+            {
+              "id": "d77fc4e5-e85f-4b00-8385-9c23714ceda6",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[C4]"
+            },
+            {
+              "id": "6a477d9d-9c42-403d-aa5d-15b01ffe829d",
+              "name": "evento_log",
+              "type": "string",
+              "value": "voz_hablar"
+            },
+            {
+              "id": "6f885918-2b3b-4d79-a161-a0bc94bdc7a2",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'operación: hablar | caracteres: '+String($('[C1] Recortar a 200').first().json.texto||'').length+' | resultado: success' }}"
+            },
+            {
+              "id": "246e0b74-8600-4d25-af8e-e8002a747bf9",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "e8d23754-8995-41b3-95b5-20caebecb812",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "e73c530e-9693-4b84-a9d6-160fbf583fee",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "ec5e9b4a-4c54-4f60-a017-721bc16469c1",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9150be81-2221-5e5e-98e3-cd6476280894",
+      "name": "[L-C2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3230,
+        160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "897170b5-1d8f-57b4-a77e-5dee329df2ff",
+      "name": "[L-X0] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2980,
+        700
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "841a4eb7-cb8f-51ce-925f-db7ab45a3e0a",
+      "name": "[L-X1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2930,
+        500
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9e84c76d-2690-4b6f-b612-a30f411be51f",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "14abdb28-cdab-4e91-9dcf-42f37f15e32c",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Voz"
+            },
+            {
+              "id": "f9109509-2b66-4a3d-8016-54f4844d1e5d",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[Xe3]"
+            },
+            {
+              "id": "b427a54e-41d2-45d6-ac5f-4eca72d02ff1",
+              "name": "evento_log",
+              "type": "string",
+              "value": "={{ 'voz_'+$('[L0] Versiones').first().json.operacion }}"
+            },
+            {
+              "id": "ce156e7f-0be3-4be3-b8ac-ada6c46a53e4",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'operación: '+$('[L0] Versiones').first().json.operacion+' | caracteres: 0 | resultado: error' }}"
+            },
+            {
+              "id": "f6795402-12f1-4436-ba16-aaa02b3960e6",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "451a7b17-0c6c-40f8-92e7-44ecafda3446",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "37d0502b-e150-41a0-881c-a49b0783d02d",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "2f9ade24-c150-424d-bd23-4cd70c8565c9",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1ae05481-c33c-5c82-ba16-446ba3b59cca",
+      "name": "[L-X2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3230,
+        500
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e8f99199-b583-53cb-b2c8-0a763cd1cbd4",
+      "name": "[L-E1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2330,
+        320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fc5791d1-bcf7-4796-a509-420b39eca935",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "3f084359-98a4-483e-b088-e3d6413a2023",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Voz"
+            },
+            {
+              "id": "9c72980c-bbc6-40c7-997e-04ad40ceae3a",
+              "name": "nodeName",
+              "type": "string",
+              "value": "={{ $json.nodo }}"
+            },
+            {
+              "id": "0990562b-6abd-4556-a4af-e758561fbfe7",
+              "name": "evento_log",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "a50108e0-22a7-4e4d-8bf4-920706c913ec",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'Error en operación de voz: '+$('[L0] Versiones').first().json.operacion }}"
+            },
+            {
+              "id": "3a758097-f065-40dc-a69c-221d662572d5",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "33cdefc9-0dee-4e84-b96c-fc31778f2b48",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "7165c201-abdd-40c5-9325-a224120696f3",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "36fdf542-de13-47c1-a116-09c4e74f2dcb",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d3d14544-2329-5bb0-bef9-c08a545e5b3c",
+      "name": "[L-E2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2630,
+        320
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "90db2ef9-5e03-5a9c-bd22-385ebb8a2fde",
+      "name": "Nota [L] · ampliación 08b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -740
+      ],
+      "parameters": {
+        "content": "## [L] Proceso\nNodos del bloque y sus carriles.",
+        "color": 6,
+        "width": 2990,
+        "height": 1580
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada": {
+      "main": [
+        [
+          {
+            "node": "[L0] Versiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Operación": {
+      "main": [
+        [
+          {
+            "node": "[B1] Descargar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[C1] Recortar a 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Descargar audio": {
+      "main": [
+        [
+          {
+            "node": "[B2] Preparar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] Preparar audio": {
+      "main": [
+        [
+          {
+            "node": "[B3] Whisper (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3] Whisper (Groq)": {
+      "main": [
+        [
+          {
+            "node": "[B4] Descartar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B4] Descartar audio": {
+      "main": [
+        [
+          {
+            "node": "[B5] ¿Transcripción válida?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Recortar a 200": {
+      "main": [
+        [
+          {
+            "node": "[C2] ElevenLabs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C2] ElevenLabs": {
+      "main": [
+        [
+          {
+            "node": "[C3] Enviar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C3] Enviar audio": {
+      "main": [
+        [
+          {
+            "node": "[C4] Descartar audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Xe1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B5] ¿Transcripción válida?": {
+      "main": [
+        [
+          {
+            "node": "[B6] Resultado transcripción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[B7] Audio ininteligible",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Xe1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Xe2] Avisar errores",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-E1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Xe2] Avisar errores": {
+      "main": [
+        [
+          {
+            "node": "[Xe3] Contingencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L0] Versiones": {
+      "main": [
+        [
+          {
+            "node": "[A2] Operación",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[Le0] ¿Falta traceId?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Le0] ¿Falta traceId?": {
+      "main": [
+        [
+          {
+            "node": "[Le1] Avisar traceId ausente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B6] Resultado transcripción": {
+      "main": [
+        [
+          {
+            "node": "[L-B0] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-B1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-B1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-B2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C4] Descartar audio": {
+      "main": [
+        [
+          {
+            "node": "[L-C0] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-C1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-C1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-C2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Xe3] Contingencia": {
+      "main": [
+        [
+          {
+            "node": "[L-X0] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-X1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-X1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-X2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-E1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-E2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "executionTimeout": 120,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

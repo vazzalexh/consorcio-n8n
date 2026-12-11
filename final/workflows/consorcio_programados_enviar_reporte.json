@@ -1,0 +1,2379 @@
+{
+  "id": "WF00000000000015",
+  "name": "Consorcio · Programados · Enviar reporte",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "8cf51afa-c701-5502-bbe7-81908d386fa0",
+      "name": "[A1] Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "contexto_json"
+            },
+            {
+              "name": "traceId"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a9aa33b2-b7df-568d-9f04-49c905e2877f",
+      "name": "[A2] Validar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nfunction fechaBA(d=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`}\nfunction validarFecha(s){const v=String(s||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))throw Error('Fecha inválida');const d=new Date(v+'T12:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==v)throw Error('Fecha inválida');return v}\nfunction quincenaAnterior(ahora=new Date()){const [y,m,d]=fechaBA(ahora).split('-').map(Number);if(d>=16)return {desde:`${y}-${String(m).padStart(2,'0')}-01`,hasta:`${y}-${String(m).padStart(2,'0')}-15`};const prev=new Date(Date.UTC(y,m-1,0,12));return {desde:`${prev.getUTCFullYear()}-${String(prev.getUTCMonth()+1).padStart(2,'0')}-16`,hasta:prev.toISOString().slice(0,10)}}\nfunction idReporte(edificio,desde,hasta){const e=String(edificio||'').trim(),a=validarFecha(desde),b=validarFecha(hasta);if(!/^[A-Za-z0-9-]+$/.test(e)||a>b)throw Error('Período o edificio inválido');const [y,m,d]=a.split('-').map(Number),finMes=new Date(Date.UTC(y,m,0,12)).toISOString().slice(0,10);if(d===1&&b===`${a.slice(0,7)}-15`)return `REP-${e}-${a.slice(0,7)}-1`;if(d===16&&b===finMes)return `REP-${e}-${a.slice(0,7)}-2`;return `REP-${e}-${a.replace(/-/g,'')}-${b.replace(/-/g,'')}`}\n\n\nconst d=JSON.parse($json.contexto_json),traceId=String($json.traceId||''),ed=d.edificio||{};if(!ed.codigo||!/^C[A-Z0-9]+$/.test(ed.canal_slack||'')||!traceId)throw Error('Contexto inválido');return [{json:{edificio:ed,desde:validarFecha(d.desde),hasta:validarFecha(d.hasta),id_reporte:idReporte(ed.codigo,d.desde,d.hasta),traceId}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX020"
+        },
+        "filterByFormula": "={{ '{id_reporte} = '+JSON.stringify($('[A2] Validar contexto').first().json.id_reporte) }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "4a8bb474-2158-5c8c-b190-724e180f58d4",
+      "name": "[A3] Buscar control",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9c2506fa-f113-5b76-abd1-2b7e1cb82344",
+      "name": "[A4] Decidir control",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nfunction decidirControl(rows,id,edificio,desde,hasta){\n if(!Array.isArray(rows)||rows.some(r=>Object.keys(r||{}).length&&(!r.id||!r.fields)))throw Error('Respuesta de control inválida');const items=rows.map(r=>({id:r.id,...(r.fields||{})})).filter(r=>r.id);\n if(items.length>1||items.some(r=>r.id_reporte!==id||r.edificio!==edificio||!r.estado))throw Error('Control duplicado o mal formado');\n if(items.length){const c=items[0];if(c.periodo_desde!==desde||c.periodo_hasta!==hasta)throw Error('Clave de reporte corresponde a otro período');if(c.estado==='enviado')return {accion:'ya_enviado',id_reporte:id};if(['enviando','error'].includes(c.estado))return {accion:'requiere_revision',id_reporte:id,estado:c.estado};throw Error('Estado de control desconocido')}\n return {accion:'iniciar',id_reporte:id,edificio,periodo_desde:desde,periodo_hasta:hasta,tipo:'quincenal_admin',estado:'enviando'};\n}\n\n\nconst c=$('[A2] Validar contexto').first().json;const d=decidirControl($input.all().map(x=>x.json),c.id_reporte,c.edificio.codigo,c.desde,c.hasta);return [{json:{...c,...d,_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json.accion === 'iniciar' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e540cf66-faa7-540b-89c2-5f9fb40a83de",
+      "name": "[A5] ¿Iniciar envío?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "id": "5d912ea5-06a2-533a-bd36-c0759d77dfe4",
+      "name": "[A5b] Devolver existente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "const c=$('[A4] Decidir control').first().json;return [{json:{status:c.accion==='ya_enviado'?'success':'error',worker:'reportes',traceId:c.traceId,data:{mensaje:c.accion==='ya_enviado'?'Ya enviado':'Reporte en revisión: no se reenvía',id_reporte:c.id_reporte}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX020"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_reporte": "={{ $('[A4] Decidir control').first().json.id_reporte }}",
+            "edificio": "={{ $('[A2] Validar contexto').first().json.edificio.codigo }}",
+            "periodo_desde": "={{ $('[A4] Decidir control').first().json.periodo_desde }}",
+            "periodo_hasta": "={{ $('[A4] Decidir control').first().json.periodo_hasta }}",
+            "tipo": "={{ $('[A4] Decidir control').first().json.tipo }}",
+            "estado": "={{ $('[A4] Decidir control').first().json.estado }}",
+            "traceId": "={{ $('[A4] Decidir control').first().json.traceId }}"
+          },
+          "matchingColumns": [
+            "id_reporte"
+          ],
+          "schema": [
+            {
+              "id": "id_reporte",
+              "displayName": "id_reporte",
+              "type": "string"
+            },
+            {
+              "id": "edificio",
+              "displayName": "edificio",
+              "type": "string"
+            },
+            {
+              "id": "periodo_desde",
+              "displayName": "periodo_desde",
+              "type": "string"
+            },
+            {
+              "id": "periodo_hasta",
+              "displayName": "periodo_hasta",
+              "type": "string"
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "type": "string"
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "type": "string"
+            },
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ac946a01-cad5-57bc-b026-42c2dea0228a",
+      "name": "[A6] Marcar enviando",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A2] Validar contexto').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Programados · Enviar reporte"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[A2] Validar contexto"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "juez_no_aplica_datos"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "Reporte generado con datos y plantillas"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "386af35b-4f83-5f79-86bf-f82a4e4dd1f6",
+      "name": "[L0] Juez no aplica",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        300,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "9d883b6b-6e32-5588-9bff-a240daf59134",
+      "name": "[L0a] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX001"
+        },
+        "filterByFormula": "={{ '{edificio} = '+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo) }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "c54096c3-eb2a-50c9-9c70-9d637b5c6cfe",
+      "name": "[D] Leer Reclamos",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "41bdc6ab-1b7c-5968-bbf1-2609eaf8dab0",
+      "name": "[D] Validar Reclamos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "da453aac-8330-5280-a6fd-0ded98ad4591",
+      "name": "[D] ¿Reclamos válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX002"
+        },
+        "filterByFormula": "={{ 'AND({edificio}='+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo)+',IS_AFTER({fecha_solicitud},DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.desde+'T02:59:59Z')+')),IS_BEFORE({fecha_solicitud},DATEADD(DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.hasta+'T03:00:00Z')+'),1,\"days\")))' }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "20be0f98-353f-5bfd-ac74-1d17efa2dc34",
+      "name": "[D] Leer Reservas",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c0ea9a64-2eb0-5b3b-9222-2ef71ae2a421",
+      "name": "[D] Validar Reservas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "526bdf8c-d762-5a6a-bfac-0a2e5a74edce",
+      "name": "[D] ¿Reservas válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX009"
+        },
+        "filterByFormula": "={{ 'AND({edificio}='+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo)+',IS_AFTER({fecha_registro},DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.desde+'T02:59:59Z')+')),IS_BEFORE({fecha_registro},DATEADD(DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.hasta+'T03:00:00Z')+'),1,\"days\")))' }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "43fff76a-cfb4-5c4c-b6d4-31cd48d52998",
+      "name": "[D] Leer Pagos",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "85d34122-04a4-5fe0-bb80-54f53d5845ce",
+      "name": "[D] Validar Pagos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "036f03bf-6f29-5da0-88ff-d52a19e0aacf",
+      "name": "[D] ¿Pagos válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX002"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX004"
+        },
+        "filterByFormula": "={{ 'AND({tipo}=\"calificacion\",{edificio}='+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo)+',IS_AFTER({mensaje_fecha},DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.desde+'T02:59:59Z')+')),IS_BEFORE({mensaje_fecha},DATEADD(DATETIME_PARSE('+JSON.stringify($('[A2] Validar contexto').first().json.hasta+'T03:00:00Z')+'),1,\"days\")))' }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "90a0b3c4-f53e-50cf-9bf7-ad3c7bf5df21",
+      "name": "[D] Leer Consultas",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        4500,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ea401442-eacb-5ea3-8ed7-ca92501bf21f",
+      "name": "[D] Validar Consultas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0b0bfbb9-8f3c-5b00-b520-75e5a6ee2fa9",
+      "name": "[D] ¿Consultas válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX011"
+        },
+        "filterByFormula": "={{ '{edificio} = '+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo) }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "edf7c271-e032-5fe7-8a15-4cafbaac216e",
+      "name": "[D] Leer Trabajos",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        5400,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e98cdd63-9b02-534b-98d0-0477bcb181a4",
+      "name": "[D] Validar Trabajos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5700,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "21096292-2bed-5b52-ae01-33424a5099d3",
+      "name": "[D] ¿Trabajos válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX012"
+        },
+        "filterByFormula": "={{ '{edificio} = '+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo) }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "8020e852-5e93-5ece-bd31-7a5e27f9bb5c",
+      "name": "[D] Leer Presupuestos",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        6300,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7feabd93-014c-5716-a868-049e1884f4a6",
+      "name": "[D] Validar Presupuestos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a960384-7945-577e-8a70-78b85b21ebea",
+      "name": "[D] ¿Presupuestos válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX003"
+        },
+        "filterByFormula": "={{ 'AND({activo}=1,{consejo_edificio}='+JSON.stringify($('[A2] Validar contexto').first().json.edificio.codigo)+')' }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "dd5c604e-0975-58dc-9e92-d51221a8ad5d",
+      "name": "[D] Leer Consejo",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        7200,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f2d2e35a-2cac-55a5-81f3-0c3c7ea644bd",
+      "name": "[D] Validar Consejo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.all().map(x=>x.json);if(a.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta mal formada');return [{json:{_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0dc0875d-0c55-5a55-89ac-ee1b7e3cb5e4",
+      "name": "[D] ¿Consejo válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7800,
+        0
+      ]
+    },
+    {
+      "id": "f0a7e6b1-3fb9-5223-b320-88918b6a571e",
+      "name": "[R1] Preparar reporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const fecha=(s,dia=false,hora=false)=>{if(!s)return '';const raw=String(s);const dt=new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+'T12:00:00Z':raw);if(!Number.isFinite(dt.getTime()))throw Error('Fecha inválida');const opt={timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric',...(dia?{weekday:'long'}:{}),...(hora?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})};const p=Object.fromEntries(new Intl.DateTimeFormat('es-AR',opt).formatToParts(dt).map(x=>[x.type,x.value]));return (dia?p.weekday+' ':'')+p.day+'/'+p.month+'/'+p.year+(hora?' a las '+p.hour+':'+p.minute:'')};\nconst estadoTrabajo=s=>({en_curso:'En curso',planificado:'Planificado',demorado:'Demorado',terminado:'Terminado',cancelado:'Cancelado'})[String(s||'').toLowerCase()]||'Sin estado';\n\n\n\n// Funciones puras; fecha y estadoTrabajo se inyectan desde el Manager 08f al generar el nodo.\nfunction construirReporte(datos, fecha, estadoTrabajo) {\n const {edificio,desde,hasta,reclamos=[],reservas=[],pagos=[],consultas=[],trabajos=[],presupuestos=[],ahora=new Date()}=datos;\n const campos=r=>r.fields?{...r.fields,_created_time:r.createdTime}:r, ed=edificio.codigo, filas=xs=>xs.map(campos).filter(x=>x.edificio===ed);\n const diaLocal=v=>{if(!v)return '';const s=String(v);if(/^\\d{4}-\\d{2}-\\d{2}$/.test(s))return s;const d=new Date(s);if(!Number.isFinite(d.getTime()))return '';const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`};\n const rango=v=>{const s=diaLocal(v);return !!s&&s>=desde&&s<=hasta};\n const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');\nfunction categoriaCerrada(valor) {\n const s=String(valor||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();\n if(/\\b(?:incendio|fuego|humo|explosion)\\b/.test(s))return 'incendio';\n if(/\\b(?:gas|gasoducto)\\b/.test(s))return 'gas';\n if(/\\b(?:ascensor|elevador)\\b/.test(s))return 'ascensor';\n if(/\\b(?:electricidad|electrico|electrica|iluminacion|lampara|lamparita|bombilla|foco|luz|cortocircuito|electrocucion|chispa|chispas)\\b/.test(s))return 'electricidad/iluminación';\n if(/\\b(?:plomeria|agua|cano|caneria|canilla|inundacion|inundaciones|inundado|anegamiento|anegado)\\b/.test(s))return 'plomería/agua';\n if(/\\b(?:limpieza|suciedad|higiene)\\b/.test(s))return 'limpieza';\n if(/\\b(?:seguridad|acceso|accesos|robo|intrusion)\\b/.test(s))return 'seguridad/accesos';\n if(/\\b(?:ruidos|ruido|convivencia)\\b/.test(s))return 'ruidos/convivencia';\n if(/\\b(?:espacios|espacio|comunes|comun|mantenimiento|danos|dano|humedad)\\b/.test(s))return 'espacios comunes/mantenimiento';\n return 'otro';\n}\n\n const abiertos=new Set(['abierto','en_revision','en curso','en_curso','recibido']);\n const cerrados=new Set(['cerrado','cerrada','resuelto','resuelta']);\n const rs=filas(reclamos), ts=filas(trabajos), ps=filas(presupuestos),cs=filas(consultas);\n const nuevos=rs.filter(x=>rango(x.fecha_recepcion)), resueltos=rs.filter(x=>cerrados.has(norm(x.estado))&&rango(x.fecha_cierre));\n const pendiente=rs.filter(x=>abiertos.has(norm(x.estado)));\n const tiempos=nuevos.map(x=>(Date.parse(x.fecha_decision)-Date.parse(x.fecha_recepcion))/3600000).filter(x=>Number.isFinite(x)&&x>=0);\n const calificaciones=cs.filter(x=>x.tipo==='calificacion'&&rango(x.mensaje_fecha)&&x.calificacion!==null&&x.calificacion!==undefined&&x.calificacion!=='').map(x=>Number(x.calificacion)).filter(x=>Number.isInteger(x)&&x>=1&&x<=5);\n const aprobadas=filas(reservas).filter(x=>rango(x.fecha_solicitud)&&['confirmada','aprobada','aprobado'].includes(norm(x.estado))).length;\n const recibidos=filas(pagos).filter(x=>rango(x.fecha_registro)).length;\n const numeros=[`Reclamos nuevos: ${nuevos.length}`,`Resueltos: ${resueltos.length}`,`Abiertos: ${pendiente.length}`,`Tiempo medio hasta decisión: ${tiempos.length?(tiempos.reduce((a,b)=>a+b,0)/tiempos.length).toFixed(1)+' h':'Sin datos'}`,`Reservas aprobadas: ${aprobadas}`,`Comprobantes recibidos: ${recibidos}`,`Satisfacción: ${calificaciones.length?(calificaciones.reduce((a,b)=>a+b,0)/calificaciones.length).toFixed(1)+'/5 ('+calificaciones.length+')':'Sin calificaciones en el período'}`];\n const camaras=[];if(edificio.tiene_camaras){const zonas=new Set(['palier','hall','ascensor','escalera','cochera','terraza','sum','parrilla','fachada','otra']);for(const r of nuevos){const raw=norm(r.categoria),cat=categoriaCerrada(r.categoria),hecho=norm((r.mensaje_original||'')+' '+(r.resumen_ia||''));const esDano=raw==='danos'||(cat==='espacios comunes/mantenimiento'&&/\\b(?:dano|danos|danaron|rompieron|vandalismo|vandalizaron)\\b/.test(hecho));if(!['ruidos/convivencia','seguridad/accesos'].includes(cat)&&!esDano)continue;const z=norm(r.zona),mom=String(r.momento_hecho||''),dm=mom.match(/\\b(\\d{2}\\/\\d{2}\\/\\d{4})\\b/),hr=mom.match(/\\b([01]\\d|2[0-3]):[0-5]\\d(?:\\s*[-–]\\s*(?:[01]\\d|2[0-3]):[0-5]\\d)?\\b/),id=String(r.id_reclamo||'').replace(/[^A-Za-z0-9_-]/g,'');camaras.push(`${zonas.has(z)?z:'Zona no informada'} · ${dm?dm[1]:'Fecha del hecho no informada'} · ${hr?hr[0]:'Horario no informado'} · ${cat} · ${id||'Sin número'}`)}}\n const incumplimientos=[],porResponsable=new Map();for(const r of pendiente){const t=Date.parse(r.fecha_recepcion);if(Number.isFinite(t)&&ahora.getTime()-t>7*86400000){const n=String(r.responsable||'Sin responsable');porResponsable.set(n,(porResponsable.get(n)||0)+1)}}for(const [n,v] of porResponsable)incumplimientos.push(`${n}: ${v} reclamo(s) abierto(s) hace más de 7 días`);\n const demorados=ts.filter(x=>norm(x.estado)==='demorado'||(x.fecha_estimada&&x.fecha_estimada<ahora.toISOString().slice(0,10)&&!['terminado','cancelado'].includes(norm(x.estado))));if(demorados.length)incumplimientos.push(`Trabajos demorados: ${demorados.length}`);\n const visitas=pendiente.filter(x=>x.visita_pactada&&Date.parse(x.visita_pactada)<ahora.getTime());if(visitas.length)incumplimientos.push(`Visitas pactadas vencidas sin cierre: ${visitas.length}`);\n const estados={};for(const t of ts){const s=estadoTrabajo(t.estado);estados[s]=(estados[s]||0)+1}const presup=ps.filter(x=>rango(x.fecha_resultado)&&['aprobado','rechazado','sin_mayoria'].includes(norm(x.estado))),presupPeriodo=ps.filter(x=>rango(x.fecha_resultado)||rango(x._created_time));\n const resumenPres=presupPeriodo.map(x=>`${String(x.titulo||'Presupuesto')} · ${({'aprobado':'Aprobado','rechazado':'Rechazado','sin_mayoria':'Sin mayoría','en_votacion':'En votación','cancelado':'Cancelado'})[norm(x.estado)]||'Resultado no informado'}`);\n const admin=[`Reporte ${ed} · ${fecha(desde)} al ${fecha(hasta)}`,...numeros,...(edificio.tiene_camaras?['Para pedir grabaciones:',...(camaras.length?camaras:['Sin pedidos de revisión de cámaras en el período'])]:[]),'Incumplimientos:',...(incumplimientos.length?incumplimientos:['Sin incumplimientos']),'Presupuestos:',...(resumenPres.length?resumenPres:['Sin presupuestos decididos en el período'])].join('\\n');\n const escape=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');const consejo=[`Resumen ${ed} · ${fecha(desde)} al ${fecha(hasta)}`,...numeros,'Trabajos por estado:',...(Object.keys(estados).length?Object.entries(estados).map(([k,v])=>`${k}: ${v}`):['Sin trabajos cargados']),`Presupuestos decididos: ${presup.length}`, ...Object.entries(presup.reduce((a,p)=>{const k=({'aprobado':'Aprobado','rechazado':'Rechazado','sin_mayoria':'Sin mayoría'})[norm(p.estado)]||'Otro';a[k]=(a[k]||0)+1;return a},{})).map(([k,v])=>`${k}: ${v}`)].map(escape).join('\\n');\n return {admin,consejo};\n}\n\n\nconst c=$('[A2] Validar contexto').first().json,rows=n=>$(n).all().map(x=>x.json).filter(x=>x.id);const d={edificio:c.edificio,desde:c.desde,hasta:c.hasta,reclamos:rows('[D] Leer Reclamos'),reservas:rows('[D] Leer Reservas'),pagos:rows('[D] Leer Pagos'),consultas:rows('[D] Leer Consultas'),trabajos:rows('[D] Leer Trabajos'),presupuestos:rows('[D] Leer Presupuestos')};const out=construirReporte(d,fecha,estadoTrabajo);return [{json:{...out}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('[A2] Validar contexto').first().json.edificio.canal_slack }}"
+        },
+        "text": "={{ $('[R1] Preparar reporte').first().json.admin + '\\ntraceId: '+$('[A2] Validar contexto').first().json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "6ae0521d-8833-500a-9a6b-1d957cde4bf4",
+      "name": "[R2] Enviar a Administración",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        8400,
+        0
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "dfb01769-74ca-5053-8d69-c8b97be85b0b",
+      "name": "[R3] Validar Slack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8700,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const ts=$json.ts||$json.message?.ts,c=$('[A2] Validar contexto').first().json;if(!/^\\d+\\.\\d+$/.test(String(ts||'')))throw Error('Slack no devolvió ts');return [{json:{slack_permalink:'https://app.slack.com/archives/'+c.edificio.canal_slack+'/p'+String(ts).replace('.','')}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9ee264b2-ff94-59f2-a9a4-b69b984e6925",
+      "name": "[R4] Preparar Consejo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9000,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const c=$('[A2] Validar contexto').first().json,rows=$('[D] Leer Consejo').all().map(x=>x.json).filter(x=>x.id),seen=new Set();for(const r of rows){const f=r.fields||{},id=String(f.telefono||'');if(f.activo!==true||f.consejo_edificio!==c.edificio.codigo||!/^\\d+$/.test(id)||seen.has(id))throw Error('Miembro del Consejo inválido');seen.add(id)}return rows.length?rows.map(r=>({json:{chat_id:String(r.fields.telefono),total:rows.length}})):[{json:{sin_destinatarios:true,total:0}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json.sin_destinatarios !== true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8b33946c-3651-5446-8331-cc07f9334b6d",
+      "name": "[R5] ¿Hay Consejo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000017"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $('[A1] Entrada').first().json.traceId }}",
+            "chat_id": "={{ $json.chat_id }}",
+            "texto": "={{ $('[R1] Preparar reporte').first().json.consejo }}",
+            "teclado": "motivo_consejo",
+            "medio": "texto",
+            "reintentar": "no"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "teclado",
+              "displayName": "teclado",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "medio",
+              "displayName": "medio",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "reintentar",
+              "displayName": "reintentar",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "bf3ff488-2d9c-5b4e-bf72-de448d110fdd",
+      "name": "[R6] Enviar al Consejo",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        9900,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "945468dc-32bf-5eba-8562-dbb66ff0ec13",
+      "name": "[R7] Validar envíos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10800,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const expected=$('[R4] Preparar Consejo').all(),zero=expected.length===1&&expected[0].json.sin_destinatarios===true,rows=$input.all(),total=zero?0:expected.length;if(!zero&&(rows.length!==total||rows.some(x=>typeof x.json.entregado!=='boolean')))throw Error('No se pudieron contabilizar todos los destinatarios');const enviados=zero?0:rows.filter(x=>x.json.entregado).length;return [{json:{enviados,total,sin_entrega:total-enviados}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX020"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('[A6] Marcar enviando').first().json.id }}",
+            "estado": "enviado",
+            "slack_permalink": "={{ $('[R3] Validar Slack').first().json.slack_permalink }}",
+            "fecha_envio": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "type": "string"
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "type": "string"
+            },
+            {
+              "id": "slack_permalink",
+              "displayName": "slack_permalink",
+              "type": "string"
+            },
+            {
+              "id": "fecha_envio",
+              "displayName": "fecha_envio",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b22a251-4035-5de9-9379-66d5491e3fff",
+      "name": "[R8] Marcar enviado",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        11100,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "453740b0-a811-5796-9de0-6438c03794ac",
+      "name": "[R9] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const c=$('[A2] Validar contexto').first().json,r=$('[R7] Validar envíos').first().json;return [{json:{status:'success',worker:'reportes',traceId:c.traceId,data:{mensaje:'Reporte enviado',id_reporte:c.id_reporte,slack_permalink:$('[R3] Validar Slack').first().json.slack_permalink,enviados:r.enviados,total:r.total,sin_entrega:r.sin_entrega}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbd175ca-735b-4e02-b318-410a140bffaa",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[A2] Validar contexto').first().json.traceId }}"
+            },
+            {
+              "id": "5ffa9e49-1a0b-4d58-9f2e-8dc7a546b9cb",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Programados · Enviar reporte"
+            },
+            {
+              "id": "04920098-67b0-42b4-8954-752b1ade9d01",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[R8] Marcar enviado"
+            },
+            {
+              "id": "ec042265-f98e-4bf5-88e6-3caf237f639c",
+              "name": "evento_log",
+              "type": "string",
+              "value": "reporte_enviado"
+            },
+            {
+              "id": "8222d01c-5b89-4aa9-9a99-29de75255161",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ 'Reporte '+$('[A2] Validar contexto').first().json.id_reporte }}"
+            },
+            {
+              "id": "13f30718-25d7-4c27-9f6d-cad6a1964bbe",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "sin_modelo"
+            },
+            {
+              "id": "0cd93365-b1ec-458b-8086-5b7e39cb8d0f",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3d39de37-b6f1-438f-ae1a-e5b43440029e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "78cc349f-4e79-4423-a26c-bb1a78f73535",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4a6a4666-d1a9-53ab-a07c-64926cfdcf16",
+      "name": "[L1] Datos reporte",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        11100,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "67e692b1-b92d-5f66-8204-e5e62e559e97",
+      "name": "[L2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        11400,
+        -180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "f44aa801-2f14-53c8-bfe2-a2d01381b9dd",
+      "name": "[Ee1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8100,
+        320
+      ],
+      "parameters": {
+        "jsCode": "let t='';try{t=$('[A1] Entrada').first().json.traceId||''}catch{}return [{json:{traceId:t,bloque:'Reportes',nodo:$prevNode.name,mensaje:String($json.error?.message||$json.error||$json.message||'Error').slice(0,300)}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'bloque: '+$json.bloque+' | nodo: '+$json.nodo+' | error: '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "62d2159c-0dd6-5448-a267-a86a5a3e5f69",
+      "name": "[Ee2] Avisar error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        8400,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b34bfc70-2887-5634-bc11-8b79c4d4cfaa",
+      "name": "[Ee3] Devolver error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8700,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'error',worker:'reportes',traceId:$('[Ee1] Armar error').first().json.traceId,data:{mensaje:'Reporte interrumpido; requiere revisión.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "bcf1750d-1fbe-5ca4-b768-76677c08acb8",
+      "name": "Título Reporte",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -650
+      ],
+      "parameters": {
+        "content": "# Consorcio · Programados · Enviar reporte\nEtapa 08g · Reporte por edificio",
+        "width": 1200,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "id": "afb743ee-b428-5ab6-9d58-ce6f4489e20e",
+      "name": "Nota [A] Control",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -260
+      ],
+      "parameters": {
+        "content": "## [A] Control\nValida el período y evita reenvíos.",
+        "width": 1800,
+        "height": 800,
+        "color": 1
+      }
+    },
+    {
+      "id": "1710ba1a-4682-51e9-a7a4-aa48a6560ea4",
+      "name": "Nota [D] Datos",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        -260
+      ],
+      "parameters": {
+        "content": "## [D] Datos\nReúne información filtrada por edificio.",
+        "width": 6300,
+        "height": 800,
+        "color": 5
+      }
+    },
+    {
+      "id": "26c5d623-3f6c-5588-a585-98f8d93f412a",
+      "name": "Nota [R] Envío",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        8020,
+        -260
+      ],
+      "parameters": {
+        "content": "## [R] Envío\nEnvía a Administración y Consejo.\nRegistra el resultado y maneja errores.",
+        "width": 3700,
+        "height": 800,
+        "color": 7
+      }
+    },
+    {
+      "id": "968021f4-b024-5368-9f85-f0401a20fd4d",
+      "name": "[R5a] Bucle Consejo",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        9600,
+        0
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "d986268e-21dd-5776-8d3c-d9a5aaafb04e",
+      "name": "[R6a] Entrega correcta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{entregado:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3b9de70a-0112-5f4b-9277-ac4506a65283",
+      "name": "[R6b] Sin entrega",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10200,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{entregado:false}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json.sin_entrega > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94f1e910-d879-5816-bc16-7815cb04893c",
+      "name": "[R7a] ¿Hubo fallas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10800,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Reporte con '+$json.sin_entrega+' sin entrega · traceId: '+$('[A2] Validar contexto').first().json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "32e2b34c-9cad-5693-8785-8e40a9e7c547",
+      "name": "[R7b] Avisar fallas",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        11400,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "[A1] Entrada": {
+      "main": [
+        [
+          {
+            "node": "[A2] Validar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Validar contexto": {
+      "main": [
+        [
+          {
+            "node": "[L0] Juez no aplica",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[A3] Buscar control",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] Buscar control": {
+      "main": [
+        [
+          {
+            "node": "[A4] Decidir control",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] Decidir control": {
+      "main": [
+        [
+          {
+            "node": "[A5] ¿Iniciar envío?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L0] Juez no aplica": {
+      "main": [
+        [
+          {
+            "node": "[L0a] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A5] ¿Iniciar envío?": {
+      "main": [
+        [
+          {
+            "node": "[A6] Marcar enviando",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[A5b] Devolver existente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A6] Marcar enviando": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Reclamos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Reclamos": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Reclamos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Reclamos": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Reclamos válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Reclamos válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Reservas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Reservas": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Reservas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Reservas": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Reservas válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Reservas válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Pagos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Pagos": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Pagos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Pagos": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Pagos válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Pagos válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Consultas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Consultas": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Consultas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Consultas": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Consultas válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Consultas válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Trabajos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Trabajos": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Trabajos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Trabajos": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Trabajos válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Trabajos válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Presupuestos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Presupuestos": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Presupuestos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Presupuestos": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Presupuestos válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Presupuestos válido?": {
+      "main": [
+        [
+          {
+            "node": "[D] Leer Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Leer Consejo": {
+      "main": [
+        [
+          {
+            "node": "[D] Validar Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] Validar Consejo": {
+      "main": [
+        [
+          {
+            "node": "[D] ¿Consejo válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D] ¿Consejo válido?": {
+      "main": [
+        [
+          {
+            "node": "[R1] Preparar reporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R1] Preparar reporte": {
+      "main": [
+        [
+          {
+            "node": "[R2] Enviar a Administración",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R2] Enviar a Administración": {
+      "main": [
+        [
+          {
+            "node": "[R3] Validar Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R3] Validar Slack": {
+      "main": [
+        [
+          {
+            "node": "[R4] Preparar Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R4] Preparar Consejo": {
+      "main": [
+        [
+          {
+            "node": "[R5] ¿Hay Consejo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R5] ¿Hay Consejo?": {
+      "main": [
+        [
+          {
+            "node": "[R5a] Bucle Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[R7] Validar envíos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R6] Enviar al Consejo": {
+      "main": [
+        [
+          {
+            "node": "[R6a] Entrega correcta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[R6b] Sin entrega",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R7] Validar envíos": {
+      "main": [
+        [
+          {
+            "node": "[R7a] ¿Hubo fallas?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[R8] Marcar enviado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R8] Marcar enviado": {
+      "main": [
+        [
+          {
+            "node": "[L1] Datos reporte",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[R9] Devolver salida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L1] Datos reporte": {
+      "main": [
+        [
+          {
+            "node": "[L2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Avisar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Avisar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee3] Devolver error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R5a] Bucle Consejo": {
+      "main": [
+        [
+          {
+            "node": "[R7] Validar envíos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[R6] Enviar al Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R6a] Entrega correcta": {
+      "main": [
+        [
+          {
+            "node": "[R5a] Bucle Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R6b] Sin entrega": {
+      "main": [
+        [
+          {
+            "node": "[R5a] Bucle Consejo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[R7a] ¿Hubo fallas?": {
+      "main": [
+        [
+          {
+            "node": "[R7b] Avisar fallas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60,
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

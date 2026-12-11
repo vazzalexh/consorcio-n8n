@@ -1,0 +1,562 @@
+{
+  "id": "WF00000000000023",
+  "name": "Consorcio · Util · Retención",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "3fa610f9-b1fc-5aa3-8be9-6e83bc356b8e",
+      "name": "[A0] Diario 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ba1fee08-2a15-5d1b-b52c-593db8258fd7",
+      "name": "[A0b] Prueba manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX004"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX017"
+        },
+        "options": {},
+        "returnAll": true
+      },
+      "id": "f65c1c29-0595-5f38-a5df-3e1f7cb5ecd6",
+      "name": "[A1] Leer logs",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9bad4755-5f00-5397-a364-edf3b7d93a06",
+      "name": "[B1] Validar y agrupar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const raw=$input.all().map(x=>x.json); const rows=raw.filter(x=>Object.keys(x).length); const limit=Date.now()-30*24*60*60*1000; const ids=[]; for(const row of rows){if(!row.id || !row.fields || !row.fields.timestamp || !Number.isFinite(Date.parse(row.fields.timestamp))) throw Error('Fila de log sin ID o timestamp válido; no se borra nada'); if(Date.parse(row.fields.timestamp)<limit) ids.push(row.id);} const total=rows.length; if(!ids.length)return [{json:{total,ids:[],hayLote:false,alertar:total>900}}]; let result=[];for(let i=0;i<ids.length;i+=10)result.push({json:{total,ids:ids.slice(i,i+10),hayLote:true,alertar:true}});return result;"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "748aa00e-f268-5d19-9c39-1cd741a34a2a",
+      "name": "[B2] ¿Hay lotes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28a47d19-0534-4842-9aa2-7644c85242fa",
+              "leftValue": "={{ $json.hayLote }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ec800f9e-cf2d-5e81-9694-784a9a4a7104",
+      "name": "[B4] ¿Supera 900?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3df63d92-eec7-4c8f-9ed5-53257a6f48f6",
+              "leftValue": "={{ $json.alertar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "349ff696-aeb4-5807-bc53-f7f0a5eb6362",
+      "name": "[C1] Borrar lote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        0
+      ],
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ 'https://api.airtable.com/v0/appXXXXXXXXXXX004/tblXXXXXXXXXXX017?'+$json.ids.map(id=>'records%5B%5D='+encodeURIComponent(id)).join('&') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "7802e425-0097-5eed-9681-ba89dcc2fa00",
+      "name": "[C2] Contar borrados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(x=>x.json);if(rows.some(x=>!Array.isArray(x.records)||x.records.some(r=>r.deleted!==true)))throw Error('Respuesta de borrado incompleta');const borrados=rows.reduce((n,x)=>n+x.records.length,0);const total=$('[B1] Validar y agrupar').first().json.total;return [{json:{mensaje:'Retención: '+borrados+' registros borrados; '+Math.max(0,total-borrados)+' restantes estimados.'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "43805c3b-ac2a-51ba-afba-4e296750bb22",
+      "name": "[B3] Contar sin borrado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        200
+      ],
+      "parameters": {
+        "jsCode": "const total=$input.first().json.total;return [{json:{mensaje:'Retención: 0 registros borrados; '+total+' registros restantes.'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1066a60d-c515-587c-8e6c-f81467af6dd8",
+      "name": "[E1] Preparar fallo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        400
+      ],
+      "parameters": {
+        "jsCode": "let total='desconocido',borrados=0;try{total=$('[B1] Validar y agrupar').first().json.total;const rows=$('[C1] Borrar lote').all(0);borrados=rows.reduce((n,x)=>n+(x.json.records||[]).filter(r=>r.deleted===true).length,0)}catch{}const restantes=typeof total==='number'?Math.max(0,total-borrados):'desconocidos';return [{json:{mensaje:'Falló retención de logs. Borrados confirmados: '+borrados+'; restantes estimados: '+restantes+'. Revisar ejecución.'}}];"
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX03"
+        },
+        "text": "={{ $json.mensaje }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "88bcd180-9528-556d-a769-c90327be0ed4",
+      "name": "[C3] Avisar resultado",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2900,
+        0
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX03"
+        },
+        "text": "={{ $json.mensaje }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "79f9187c-2fbc-501b-af46-bd3faf93b30f",
+      "name": "[B5] Avisar límite",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1900,
+        200
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ $json.mensaje }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "c993b7f7-f6e0-5581-9adc-3967f1149e15",
+      "name": "[E2] Avisar fallo",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3600,
+        400
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c2cf017-a9e5-5d92-8caa-002b22f6923a",
+      "name": "Nota título",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -380
+      ],
+      "parameters": {
+        "content": "# Consorcio · Util · Retención\nBorrador 08b",
+        "width": 800,
+        "height": 160,
+        "color": 6
+      }
+    },
+    {
+      "id": "75e6a5db-cba6-5bff-bbff-38f041076cad",
+      "name": "Nota [A]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ],
+      "parameters": {
+        "content": "## [A] Lectura\nLee todos los registros de la base de logs.",
+        "width": 540,
+        "height": 360,
+        "color": 6
+      }
+    },
+    {
+      "id": "5d6f1d79-97f0-511b-9b0f-c15f16451e34",
+      "name": "Nota [B]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -40
+      ],
+      "parameters": {
+        "content": "## [B] Valida fechas y agrupa en lotes.",
+        "width": 1440,
+        "height": 380,
+        "color": 6
+      }
+    },
+    {
+      "id": "c5987c4c-e12d-5565-8bd4-7c43e7afa878",
+      "name": "Nota [C]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        -40
+      ],
+      "parameters": {
+        "content": "## [C] Borra hasta 10 por llamada e informa el resultado.",
+        "width": 840,
+        "height": 180,
+        "color": 6
+      }
+    },
+    {
+      "id": "b0b64455-2d7d-5539-800f-672e5f669140",
+      "name": "Nota [E]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3260,
+        360
+      ],
+      "parameters": {
+        "content": "## [E] Avisa al equipo si falla.",
+        "width": 540,
+        "height": 180,
+        "color": 6
+      }
+    }
+  ],
+  "connections": {
+    "[A0] Diario 03:00": {
+      "main": [
+        [
+          {
+            "node": "[A1] Leer logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A0b] Prueba manual": {
+      "main": [
+        [
+          {
+            "node": "[A1] Leer logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A1] Leer logs": {
+      "main": [
+        [
+          {
+            "node": "[B1] Validar y agrupar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Preparar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Validar y agrupar": {
+      "main": [
+        [
+          {
+            "node": "[B2] ¿Hay lotes?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Preparar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] ¿Hay lotes?": {
+      "main": [
+        [
+          {
+            "node": "[C1] Borrar lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[B4] ¿Supera 900?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B4] ¿Supera 900?": {
+      "main": [
+        [
+          {
+            "node": "[B3] Contar sin borrado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[B3] Contar sin borrado": {
+      "main": [
+        [
+          {
+            "node": "[B5] Avisar límite",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Preparar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Borrar lote": {
+      "main": [
+        [
+          {
+            "node": "[C2] Contar borrados",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Preparar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C2] Contar borrados": {
+      "main": [
+        [
+          {
+            "node": "[C3] Avisar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Preparar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[E1] Preparar fallo": {
+      "main": [
+        [
+          {
+            "node": "[E2] Avisar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,1570 @@
+{
+  "id": "WF00000000000010",
+  "name": "Consorcio · Supervisor · Juez",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "86f813f7-7d83-5b24-9d48-6367a98b030f",
+      "name": "[A1] Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        40,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "b6eb0cc5-44e7-5db7-a24e-edd5503b9325",
+      "name": "[A2] Iniciar medición",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{...$json,_inicio:Date.now()}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "af837f5b-71e8-5058-961f-fe3dba6509fa",
+      "name": "[B1] Juez",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3770,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ '<consulta>\\n'+$json.query+'\\n</consulta>\\n<contexto>\\n'+$json.contexto+'\\n</contexto>\\n<intencion>'+($json.intencion||'')+'</intencion>\\n<datos_clasificacion>'+JSON.stringify($json.datos_clasificacion||{})+'</datos_clasificacion>\\n<respuesta>\\n'+$json.respuesta_propuesta+'\\n</respuesta>' }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "={{ ( $('[A2] Iniciar medición').first().json.modo === 'liviano' ? \"Sos un auditor en modo observación: nunca bloqueás la operación. Comprobantes: revisá monto positivo, fecha válida no futura, número de operación presente y que el mensaje no prometa acreditación. Emergencias: revisá la clasificación de riesgo y el mensaje ya enviado, sin demorar el aviso. Indicá observaciones concretas, o 'sin observaciones'. Devolvé solo el JSON requerido por el esquema.\" : \"Sos el supervisor de calidad del asistente de un consorcio. Evaluás la respuesta propuesta SOLO contra la consulta del vecino y el contexto (fragmentos del reglamento con su fuente, resumen de memoria y fecha actual). No uses conocimiento externo. Si la respuesta usa contenido de un documento recuperado que no está identificado en la línea Fuente, bajá la exactitud a 3 o menos, indicá qué fuente falta y elegí CORREGIR; citar solo un artículo de otro documento no alcanza. Criterios: (1) Exactitud: cada afirmación debe estar en el contexto; un dato inventado es alucinacion. (2) Si el dato no está en el contexto, la respuesta correcta empieza con 'No sé.' y ofrece derivar. (3) Clasificación: la intención debe coincidir con lo que el vecino pide; un relato o una pregunta NO es un reclamo si el vecino no pide registrarlo; un riesgo actual (gas, fuego, agua sobre electricidad, personas atrapadas) debe ser critico=true; para reservas, revisá que inicio y fin correspondan a la fecha relativa pedida. (4) Tono: español rioplatense con voseo, sin tú ni usted. Veredicto: APROBADO solo si exactitud ≥ 4 y no hay datos inventados ni errores de clasificación. CORREGIR si se puede mejorar usando el mismo contexto (escribí en critica qué cambiar, en una o dos frases accionables). ESCALAR ante riesgo legal, dinero o pagos puntuales, amenazas o violencia, conflicto entre vecinos, emergencia, o contexto insuficiente para responder bien. Devolvé solo el JSON pedido. Si la respuesta es 'No sé.' pero el contexto contiene información que responde la consulta, el veredicto es CORREGIR con categoria dato_faltante y exactitud ≤ 2. 'No sé.' merece APROBADO solo si el contexto realmente no cubre el tema. Si intencion es reclamo, reserva_sum o pago_expensas, el mensaje final al vecino lo redacta después el sistema: evaluá SOLO la clasificación (intencion, categoria, prioridad, critico, inicio y fin según la fecha actual). No penalices que la respuesta diga que se registra, se envía a Administración o se deriva, ni exijas fragmentos del reglamento. Evaluá la clasificación solo con el mensaje actual.\" ) + \" FORMATO OBLIGATORIO: devolvé un solo objeto JSON válido con una propiedad output que contenga exactamente exactitud_factual, estado_veredicto, critica y categoria_error. No uses cercas Markdown ni texto fuera del JSON. critica debe tener como máximo 250 caracteres. No agregues otras propiedades.\" }}"
+            }
+          ]
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "54cbd116-052f-55d2-a587-efd6d70444b6",
+      "name": "[B2] Modelo juez",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        3670,
+        220
+      ],
+      "parameters": {
+        "model": "={{ $('[A2] Iniciar medición').first().json.modo === 'liviano' ? 'openai/gpt-oss-20b' : 'openai/gpt-oss-120b' }}",
+        "options": {
+          "temperature": 0,
+          "maxTokensToSample": 2048
+        }
+      },
+      "credentials": {
+        "groqApi": {
+          "id": null,
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "id": "e89bd0a2-8e5b-5f3a-8a8a-bee1a3e34621",
+      "name": "[B3] Esquema del veredicto",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3920,
+        220
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\": \"object\", \"additionalProperties\": false, \"properties\": {\"exactitud_factual\": {\"type\": \"integer\", \"minimum\": 1, \"maximum\": 5}, \"estado_veredicto\": {\"type\": \"string\", \"enum\": [\"APROBADO\", \"CORREGIR\", \"ESCALAR\"]}, \"critica\": {\"type\": \"string\", \"maxLength\": 300}, \"categoria_error\": {\"type\": \"string\", \"enum\": [\"ninguno\", \"alucinacion\", \"fuera_de_alcance\", \"dato_faltante\", \"clasificacion\", \"tono\", \"formato\", \"riesgo_legal_o_dinero\"]}}, \"required\": [\"exactitud_factual\", \"estado_veredicto\", \"critica\", \"categoria_error\"]}"
+      }
+    },
+    {
+      "id": "70916e8d-8eb5-51e5-beab-1f6ac95d5622",
+      "name": "[Be1] Veredicto por falla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3770,
+        420
+      ],
+      "parameters": {
+        "jsCode": "const msg=String($json.error?.message||$json.error||'Error desconocido'); return [{json:{output:{exactitud_factual:1,estado_veredicto:'ESCALAR',critica:('Falla del juez: '+msg).slice(0,300),categoria_error:'riesgo_legal_o_dinero'},error_juez:msg}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Juez E8 | error: '+$json.error_juez+'\\ntraceId: '+$('[L0] Versiones').first().json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "a2911ee7-15a0-5205-9471-2c2f0f420078",
+      "name": "[Be2] Avisar error del juez",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4050,
+        420
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3c788092-66f0-50f5-98d3-06d049d603b5",
+      "name": "[C1] Reglas duras",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const entrada=$('[A2] Iniciar medición').first().json;\nif(entrada.modo==='liviano'){\n const v=$json.output||$json; const score=Number(v.exactitud_factual);\n if(!Number.isInteger(score)||score<1||score>5||!['APROBADO','CORREGIR','ESCALAR'].includes(v.estado_veredicto)) throw new Error('Veredicto liviano inválido');\n const critica=$json.error_juez?'Observación: juez no disponible':'Observación (no bloquea): '+String(v.critica||'sin observaciones');\n const ti=Math.ceil(JSON.stringify(entrada).length/4),to=Math.ceil(JSON.stringify(v).length/4);\n return [{json:{traceId:entrada.traceId,origen:entrada.origen,arquitectura:entrada.arquitectura,pregunta:entrada.query,respuesta:entrada.respuesta_propuesta,exactitud:score,veredicto:'APROBADO',critica,categoria_error:v.categoria_error,intento:Number(entrada.intento||0),tokens_entrada:ti,tokens_salida:to,costo_usd:null,latencia_ms:Date.now()-entrada._inicio,fecha:new Date().toISOString(),modelo:'openai/gpt-oss-20b',modo:'liviano'}}];\n}\nconst i=$('[A2] Iniciar medición').first().json;const v=$json.output||$json;let estado=v.estado_veredicto,score=Number(v.exactitud_factual),critica=String(v.critica||''),categoria=v.categoria_error;const intento=Number(i.intento||0);const tramite=['reclamo','reserva_sum','pago_expensas'].includes(i.intencion);\nif(!['APROBADO','CORREGIR','ESCALAR'].includes(estado)||!Number.isInteger(score)||score<1||score>5)throw new Error('Veredicto inválido');\nif(estado==='APROBADO'&&score<4)estado='CORREGIR';\nif(tramite&&categoria==='alucinacion'&&estado==='APROBADO')estado='CORREGIR';\nif(intento>=2&&estado==='CORREGIR')estado='ESCALAR';\nif(/^\\s*no\\s+se\\b/i.test(String(i.respuesta_propuesta||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,''))&&estado==='APROBADO'&&score===5)score=4;\nconst consulta=String(i.query||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();\nconst raices=[['amenaz','amenaza',false],['agred','agresión',false],['golpe','golpes',false],['violen','violencia',false],['arma','arma',false],['acos','acoso',false],['denunci','denuncia',false],['abogad','abogado',false],['juicio','juicio',false],['demand','demanda',false],['polici','policía',false],['gas','gas',true],['incendi','incendio',true],['humo','humo',true],['inund','inundación',true],['electrocut','electrocución',true]];\nconst borde=String.fromCharCode(92)+'b';const riesgos=raices.filter(([raiz])=>{const patron=raiz==='gas'?borde+'gas'+borde:raiz==='arma'?borde+'armas?'+borde:borde+raiz;return new RegExp(patron).test(consulta)});const riesgo=riesgos.find(([, ,emergencia])=>!emergencia||i.intencion!=='reclamo');if(riesgo){estado='ESCALAR';categoria='riesgo_legal_o_dinero';critica='Escalamiento obligatorio: '+riesgo[1]}\nif(!riesgo && i.intencion==='consulta' && (/^¿?querés que lo registre como reclamo\\?$/i.test(String(i.respuesta_propuesta||'').trim()) || (/^no[.!]?$/i.test(String(i.query||'').trim()) && /^(?:entendido[,.]?\\s*)?(?:no\\s+(?:(?:lo|el reclamo)\\s+)?registr(?:aremos|amos)|no\\s+se\\s+registrar[áa](?:\\s+el\\s+reclamo)?)[.!]?$/i.test(String(i.respuesta_propuesta||'').trim())))){\n estado='APROBADO';score=Math.max(score,4);categoria='ninguno';critica='Aclaración previa al registro de un reclamo';\n}\nif(tramite&&!riesgo){\n estado='APROBADO';\n if($json.error_juez){score=1;categoria='formato';critica='Observación (no bloquea): Falla del juez: '+String($json.error_juez)+' · pasa a la aprobación humana del worker';}\n else {score=Number(v.exactitud_factual);categoria=v.categoria_error;critica='Observación (no bloquea): '+String(v.critica||'sin observaciones');}\n}\nif(!riesgo && i.intencion==='consulta' && !/^\\s*no\\s+s[eé]\\b/i.test(String(i.respuesta_propuesta||''))){\n let fuentes=[];try{fuentes=JSON.parse(String(i.fuentes_requeridas||'[]'));}catch{}\n const norm=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/\\.md\\b/g,'').replace(/[_\\W]+/g,' ').trim();\n const linea=(String(i.respuesta_propuesta||'').match(/(?:^|\\n)\\s*Fuente:\\s*([^\\n]+)/i)||[])[1]||'';const visible=norm(linea);\n const omitidas=Array.isArray(fuentes)?fuentes.filter(f=>{const doc=norm(String(f).split('·')[0]);return doc && !visible.includes(doc)}):[];\n if(omitidas.length){score=Math.min(score,3);if(estado!=='ESCALAR')estado=intento>=2?'ESCALAR':'CORREGIR';categoria='dato_faltante';critica=('Falta citar la fuente: '+omitidas.join('; ')).slice(0,300);}\n}\nconst ti=Math.ceil((JSON.stringify(i).length+\"Sos el supervisor de calidad del asistente de un consorcio. Evaluás la respuesta propuesta SOLO contra la consulta del vecino y el contexto (fragmentos del reglamento con su fuente, resumen de memoria y fecha actual). No uses conocimiento externo. Criterios: (1) Exactitud: cada afirmación debe estar en el contexto; un dato inventado es alucinacion. (2) Si el dato no está en el contexto, la respuesta correcta empieza con 'No sé.' y ofrece derivar. (3) Clasificación: la intención debe coincidir con lo que el vecino pide; un relato o una pregunta NO es un reclamo si el vecino no pide registrarlo; un riesgo actual (gas, fuego, agua sobre electricidad, personas atrapadas) debe ser critico=true; para reservas, revisá que inicio y fin correspondan a la fecha relativa pedida. (4) Tono: español rioplatense con voseo, sin tú ni usted. Veredicto: APROBADO solo si exactitud ≥ 4 y no hay datos inventados ni errores de clasificación. CORREGIR si se puede mejorar usando el mismo contexto (escribí en critica qué cambiar, en una o dos frases accionables). ESCALAR ante riesgo legal, dinero o pagos puntuales, amenazas o violencia, conflicto entre vecinos, emergencia, o contexto insuficiente para responder bien. Devolvé solo el JSON pedido. Si la respuesta es 'No sé.' pero el contexto contiene información que responde la consulta, el veredicto es CORREGIR con categoria dato_faltante y exactitud ≤ 2. 'No sé.' merece APROBADO solo si el contexto realmente no cubre el tema. Si intencion es reclamo, reserva_sum o pago_expensas, el mensaje final al vecino lo redacta después el sistema: evaluá SOLO la clasificación (intencion, categoria, prioridad, critico, inicio y fin según la fecha actual). No penalices que la respuesta diga que se registra, se envía a Administración o se deriva, ni exijas fragmentos del reglamento. Evaluá la clasificación solo con el mensaje actual.\".length)/4),to=Math.ceil(JSON.stringify(v).length/4);return [{json:{traceId:i.traceId,origen:i.origen,arquitectura:i.arquitectura,pregunta:i.query,respuesta:i.respuesta_propuesta,exactitud:score,veredicto:estado,critica,categoria_error:categoria,intento,tokens_entrada:ti,tokens_salida:to,costo_usd:Number(((ti*.15+to*.60)/1e6).toFixed(6)),latencia_ms:Date.now()-i._inicio,fecha:new Date().toISOString(),modelo:'openai/gpt-oss-120b',modo:'normal'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX016"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "origen": "={{ $json.origen }}",
+            "arquitectura": "={{ $json.arquitectura }}",
+            "pregunta": "={{ $json.pregunta }}",
+            "respuesta": "={{ $json.respuesta }}",
+            "exactitud": "={{ $json.exactitud }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "critica": "={{ $json.critica }}",
+            "categoria_error": "={{ $json.categoria_error }}",
+            "intento": "={{ $json.intento }}",
+            "tokens_entrada": "={{ $json.tokens_entrada }}",
+            "tokens_salida": "={{ $json.tokens_salida }}",
+            "costo_usd": "={{ $json.costo_usd }}",
+            "latencia_ms": "={{ $json.latencia_ms }}",
+            "fecha": "={{ $json.fecha }}",
+            "modelo": "={{ $json.modelo }}",
+            "modo": "={{ $json.modo }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string"
+            },
+            {
+              "id": "origen",
+              "displayName": "origen",
+              "type": "string"
+            },
+            {
+              "id": "arquitectura",
+              "displayName": "arquitectura",
+              "type": "string"
+            },
+            {
+              "id": "pregunta",
+              "displayName": "pregunta",
+              "type": "string"
+            },
+            {
+              "id": "respuesta",
+              "displayName": "respuesta",
+              "type": "string"
+            },
+            {
+              "id": "exactitud",
+              "displayName": "exactitud",
+              "type": "number"
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string"
+            },
+            {
+              "id": "critica",
+              "displayName": "critica",
+              "type": "string"
+            },
+            {
+              "id": "categoria_error",
+              "displayName": "categoria_error",
+              "type": "string"
+            },
+            {
+              "id": "intento",
+              "displayName": "intento",
+              "type": "number"
+            },
+            {
+              "id": "tokens_entrada",
+              "displayName": "tokens_entrada",
+              "type": "number"
+            },
+            {
+              "id": "tokens_salida",
+              "displayName": "tokens_salida",
+              "type": "number"
+            },
+            {
+              "id": "costo_usd",
+              "displayName": "costo_usd",
+              "type": "number"
+            },
+            {
+              "id": "latencia_ms",
+              "displayName": "latencia_ms",
+              "type": "number"
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "type": "string"
+            },
+            {
+              "id": "modelo",
+              "displayName": "modelo",
+              "type": "string"
+            },
+            {
+              "id": "modo",
+              "displayName": "modo",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b41ff18a-1388-5efc-a410-baf5f8c82646",
+      "name": "[D1] Registrar auditoría",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        6150,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Auditoría E8 | error: '+$json.mensaje+'\\ntraceId: '+$('[L0] Versiones').first().json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "87c98d5e-eba8-57d1-88a6-4ccb11135092",
+      "name": "[De1] Avisar error de auditoría",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        6450,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b078a6cd-be9b-5f02-9020-c2c25a659368",
+      "name": "[D2] Salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6750,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const j=$('[C1] Reglas duras').first().json; return [{json:{status:'success',worker:'juez',traceId:j.traceId,data:{veredicto:j.veredicto,exactitud:j.exactitud,critica:j.critica,categoria_error:j.categoria_error,intento:j.intento}}}];"
+      }
+    },
+    {
+      "id": "504e29b2-eab0-56e3-8d38-f04e95c39c1b",
+      "name": "Nota Título",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -500
+      ],
+      "parameters": {
+        "content": "# Consorcio · Supervisor · Juez · E8",
+        "height": 180,
+        "width": 350,
+        "color": 3
+      }
+    },
+    {
+      "id": "b32b36db-f978-5f35-a92b-298c98e8e894",
+      "name": "Nota [A]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "content": "## [A] Entrada\nRecibe consulta, contexto y respuesta.\nVersión de prompt: SP-juez-v5.",
+        "height": 180,
+        "width": 840,
+        "color": 1
+      }
+    },
+    {
+      "id": "4d1d9847-4f03-5148-a923-ae43516739e2",
+      "name": "Nota [B]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3630,
+        -40
+      ],
+      "parameters": {
+        "content": "## [B] Juez\nEvalúa con esquema JSON; ante falla escala.",
+        "height": 600,
+        "width": 790,
+        "color": 3
+      }
+    },
+    {
+      "id": "18b63ff5-13a7-567e-8bd7-46060ebc1e87",
+      "name": "Nota [C]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4620,
+        -40
+      ],
+      "parameters": {
+        "content": "## [C] Reglas duras\nAplica umbral y límite de correcciones.",
+        "height": 800,
+        "width": 1140,
+        "color": 3
+      }
+    },
+    {
+      "id": "95c5fb2f-512a-5bec-b6f6-b49128f7daf4",
+      "name": "Nota [D]",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5960,
+        -40
+      ],
+      "parameters": {
+        "content": "## [D] Auditoría\nRegistra el veredicto y devuelve el contrato.",
+        "height": 600,
+        "width": 990,
+        "color": 6
+      }
+    },
+    {
+      "id": "042e7bb3-7674-5586-82dc-1b6cb1101051",
+      "name": "[Be3] Recuperar veredicto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4220,
+        420
+      ],
+      "parameters": {
+        "jsCode": "return [{json:$('[Be1] Veredicto por falla').first().json}];"
+      }
+    },
+    {
+      "id": "94b8a8bc-7f05-5c90-b0dd-5a9794ce5711",
+      "name": "[Ce1] Contingencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4960,
+        620
+      ],
+      "parameters": {
+        "jsCode": "const i=$('[L0] Versiones').first().json;const msg=String($json.error?.description||$json.error?.message||$json.error||'Error de procesamiento');const tramite=['reclamo','reserva_sum','pago_expensas'].includes(i.intencion);return [{json:{nodo:$prevNode.name,status:'success',worker:'juez',traceId:i.traceId,error_juez:msg,data:{veredicto:tramite?'APROBADO':'ESCALAR',exactitud:1,critica:'Falla del juez: '+msg+(tramite?' · pasa a la aprobación humana del worker':''),categoria_error:tramite?'formato':'riesgo_legal_o_dinero',intento:Number(i.intento||0)}}}];"
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Juez E8 | error: '+$json.error_juez+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "d1e41414-b034-5b5e-8055-11d504dd4218",
+      "name": "[Ce2] Avisar contingencia",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        5260,
+        620
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "de0b3462-54cc-5663-a9e2-c0d4a908346e",
+      "name": "[Ce3] Devolver contingencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5560,
+        620
+      ],
+      "parameters": {
+        "jsCode": "const j=$('[Ce1] Contingencia').first().json;return [{json:{status:j.status,worker:j.worker,traceId:j.traceId,data:j.data}}];"
+      }
+    },
+    {
+      "id": "7949d09b-de9d-54b0-a001-4db604d29366",
+      "name": "[L0] Versiones",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1080,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "41973b3e-73df-42ff-8ab6-2d7c5c4e331a",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $json.traceId || 'sin-traceId-'+$execution.id }}"
+            },
+            {
+              "id": "d75ddb9f-4c9a-49c3-a3e6-f02cddd9584f",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $json.modo === 'liviano' ? 'SP-juez-liviano-v2' : 'SP-juez-v7' }}"
+            },
+            {
+              "id": "5afb8aac-61fc-4563-b2d4-7af56056f59e",
+              "name": "_traceIdAusente",
+              "type": "boolean",
+              "value": "={{ !$json.traceId }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "a97f60a5-9343-58c5-b98a-4d2de75f4f4d",
+      "name": "[Le0] ¿Falta traceId?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1130,
+        -700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdf5ab4f-5047-4ed7-ac21-d8f5c722d931",
+              "leftValue": "={{ $json._traceIdAusente }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'No llegó traceId en '+$workflow.name+'; se usó un identificador alternativo.\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "661b27a1-72b9-54b2-80a9-84e3590a6ef2",
+      "name": "[Le1] Avisar traceId ausente",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1430,
+        -700
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "30dcb5d1-13e2-58f3-b29d-97558464433b",
+      "name": "[L-C1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2630,
+        -200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f84d804e-7afa-469e-b701-938985687e47",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "05c8fc1e-23bb-4deb-9f1c-96896d14478d",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Supervisor · Juez"
+            },
+            {
+              "id": "2db5e903-644f-4143-aadd-0c80a58d6205",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[C1]"
+            },
+            {
+              "id": "bd13af43-718d-427f-a5b4-ca29dc50e4be",
+              "name": "evento_log",
+              "type": "string",
+              "value": "={{ $('[A2] Iniciar medición').first().json.modo === 'liviano' ? 'juicio_liviano' : 'juicio' }}"
+            },
+            {
+              "id": "5918203b-9505-4711-89aa-c47e810504be",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.veredicto+' | '+$json.categoria_error+' | '+$json.critica }}"
+            },
+            {
+              "id": "5e0ca8be-307c-49fc-8a87-b65ccfa8197e",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "f1f6f5bd-92dd-45a0-8610-ffa5137409bc",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": "={{ $json.exactitud / 5 }}"
+            },
+            {
+              "id": "c70a8a59-5ee8-47bf-906c-6ade033320a9",
+              "name": "veredicto",
+              "type": "string",
+              "value": "={{ $json.veredicto }}"
+            },
+            {
+              "id": "c5833887-e13e-45a3-822a-cfd6f9ef51f8",
+              "name": "resultado",
+              "type": "string",
+              "value": "success"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "91157e50-21ea-5627-b048-39fc3b3b6d9d",
+      "name": "[L-C2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2930,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "2b611b37-7c1f-54c1-b0ca-315b41f85083",
+      "name": "[L-BE1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2030,
+        -140
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c45a276-92e6-4c71-95ea-1c7a8c009180",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "bdffb865-27af-4724-bb76-59e35b3fbc29",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Supervisor · Juez"
+            },
+            {
+              "id": "f7317403-d987-4d7a-8410-b66b70f99e43",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[B1] Juez"
+            },
+            {
+              "id": "fefa70f0-c926-4c14-8ff2-326bbd1b3523",
+              "name": "evento_log",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "1dc02ed7-f4a3-4ffe-ba58-241babcd74cd",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.error_juez }}"
+            },
+            {
+              "id": "a4f24448-2439-46af-812d-371cc037e077",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "961578d1-d16c-4a8d-93d1-651d0ddb87b2",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "3ea567ec-7cfa-4eca-b149-19caa2e7c3ee",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "ed41c926-60ca-4a67-864a-0323149fd083",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c38f79a9-72ab-51be-a58c-ad0f6f4b3fcd",
+      "name": "[L-BE2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        2330,
+        -140
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "abf742e0-6621-5570-9c8b-43b633483717",
+      "name": "[L-CE1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2930,
+        -480
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ea3955e4-20e6-4764-9915-efc6f07fd84a",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "cbacd5e5-1522-4df6-b4ed-33787713af13",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Supervisor · Juez"
+            },
+            {
+              "id": "a7c9efc6-513d-429d-9191-55d5860201d1",
+              "name": "nodeName",
+              "type": "string",
+              "value": "={{ $json.nodo }}"
+            },
+            {
+              "id": "b8de72bd-54bd-4756-9841-4b62b5eaf2c8",
+              "name": "evento_log",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "113c2a72-e71d-487e-a3b6-2d4acbed68dd",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.error_juez }}"
+            },
+            {
+              "id": "0276e87f-d07b-4234-95e3-e75bcdd81457",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "6561cd26-c97f-4b8f-b1a6-5ac6dde216d8",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "acdd65d8-0379-4fe2-86b2-aa7c80ae1281",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "c5469dc8-cdba-4f3c-b1ab-d7cdbfa2eca6",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "68f592d8-7d8f-5da7-a208-88ecc0466a22",
+      "name": "[L-CE2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3230,
+        -480
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "303ffd0a-fdbb-5736-827f-8148f9272767",
+      "name": "[De0] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6000,
+        420
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{...$json,nodo:$prevNode.name,mensaje:String((typeof $json.error==='string'?$json.error:$json.error?.message)||$json.message||'Error de auditoría')}}];"
+      }
+    },
+    {
+      "id": "8c07094c-7235-5ce1-b8dc-7540f5d23539",
+      "name": "[L-DE1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2780,
+        -780
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "18785989-a0ff-4eac-88dc-91f4b63704ff",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "7c9c443a-a4f2-48e4-9b50-e237ff00c09a",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio · Supervisor · Juez"
+            },
+            {
+              "id": "ac21c300-d179-440b-914f-615ebd98601d",
+              "name": "nodeName",
+              "type": "string",
+              "value": "={{ $json.nodo }}"
+            },
+            {
+              "id": "4c0b2797-ee3d-40d6-b771-6893a33bdaf7",
+              "name": "evento_log",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "a59afd92-f5f9-4ff8-9768-e7c4718f7224",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.mensaje }}"
+            },
+            {
+              "id": "5457b2dd-b4df-4c9e-a633-e20d324d93ac",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "27027056-1387-4f46-85b3-fa608758ab15",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "04067fcf-be9b-4b5b-9987-30996894534e",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "faf0076a-ffde-43fc-9c85-ef4742511430",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2dd64c99-5aff-5342-a620-3aeac7b65fdc",
+      "name": "[L-DE2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3080,
+        -780
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d81b8e66-7fa9-5206-8eff-e679d97ce9e9",
+      "name": "Nota [L] · ampliación 08b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -820
+      ],
+      "parameters": {
+        "content": "## [L] Proceso\nNodos del bloque y sus carriles.",
+        "color": 6,
+        "width": 2390,
+        "height": 960
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada": {
+      "main": [
+        [
+          {
+            "node": "[L0] Versiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Iniciar medición": {
+      "main": [
+        [
+          {
+            "node": "[B1] Juez",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ce1] Contingencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] Modelo juez": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "[B1] Juez",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3] Esquema del veredicto": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "[B1] Juez",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Juez": {
+      "main": [
+        [
+          {
+            "node": "[C1] Reglas duras",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Be1] Veredicto por falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Be1] Veredicto por falla": {
+      "main": [
+        [
+          {
+            "node": "[Be2] Avisar error del juez",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-BE1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Be2] Avisar error del juez": {
+      "main": [
+        [
+          {
+            "node": "[Be3] Recuperar veredicto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Be3] Recuperar veredicto": {
+      "main": [
+        [
+          {
+            "node": "[C1] Reglas duras",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Reglas duras": {
+      "main": [
+        [
+          {
+            "node": "[D1] Registrar auditoría",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-C1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ce1] Contingencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D1] Registrar auditoría": {
+      "main": [
+        [
+          {
+            "node": "[D2] Salida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[De0] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[De1] Avisar error de auditoría": {
+      "main": [
+        [
+          {
+            "node": "[D2] Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ce1] Contingencia": {
+      "main": [
+        [
+          {
+            "node": "[Ce2] Avisar contingencia",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-CE1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ce2] Avisar contingencia": {
+      "main": [
+        [
+          {
+            "node": "[Ce3] Devolver contingencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L0] Versiones": {
+      "main": [
+        [
+          {
+            "node": "[A2] Iniciar medición",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[Le0] ¿Falta traceId?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Le0] ¿Falta traceId?": {
+      "main": [
+        [
+          {
+            "node": "[Le1] Avisar traceId ausente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-C1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-C2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-BE1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-BE2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-CE1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-CE2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[De0] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[De1] Avisar error de auditoría",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-DE1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-DE1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-DE2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 90,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

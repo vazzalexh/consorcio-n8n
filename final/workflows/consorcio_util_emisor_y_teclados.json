@@ -1,0 +1,3792 @@
+{
+  "id": "WF00000000000017",
+  "name": "Consorcio · Util · Emisor y teclados",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "ae4a1092-6ddd-5dbc-b2bd-05d50e05d863",
+      "name": "[A1] Entrada emisor",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "texto"
+            },
+            {
+              "name": "teclado"
+            },
+            {
+              "name": "medio"
+            },
+            {
+              "name": "reintentar"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2d777b44-df97-563e-a735-db9737d44a6a",
+      "name": "[A2] Validar envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "const j=$json;if(!String(j.traceId||'').trim())throw Error('Falta traceId');if(!/^\\d+$/.test(String(j.chat_id||'')))throw Error('Chat inválido');if(!['motivo','motivo_consejo','calificacion','foto','menu_consejo','ninguno','pedido_tipo'].includes(j.teclado))throw Error('Teclado inválido');if(!['texto','audio'].includes(j.medio)||!['si','no'].includes(j.reintentar))throw Error('Medio o reintento inválido');if(j.medio==='audio'&&!$binary?.data)throw Error('Falta audio');return $input.all();"
+      }
+    },
+    {
+      "id": "1af580ec-77b7-59c3-b6fb-775a37e814e0",
+      "name": "[E1] Propagar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        180
+      ],
+      "parameters": {
+        "jsCode": "throw Error(String($json.error?.message||$json.error||'Falló el envío Telegram'));"
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d9b6fec4-ffb1-4eb9-ba4e-fc57b3062c0b",
+              "leftValue": "={{ $json.teclado === 'motivo' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4a521962-7ea6-5622-aa81-ef7b22344536",
+      "name": "[T0] ¿motivo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "180e3935-4036-487a-b69e-f55fed952523",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1861f227-ef52-55dd-aa53-b6eb29d8d171",
+      "name": "[T0a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c1e6162-6ddf-47cd-a995-7693ff87e478",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a3965ad-14ae-570b-a9e6-d9700cf31f87",
+      "name": "[T0b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "424c7684-9936-5dd8-a948-ff9c1aca5843",
+      "name": "[T0] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "a523c769-f450-59c4-8513-b0db65b2b03f",
+      "name": "[T0] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3f551062-9190-52f4-b128-3e94df80e2cc",
+      "name": "[T0] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dc0bdaca-f8dc-4e3b-9f6b-8ad7849f436d",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2c5a9b0a-da65-5bb9-9a8b-11979914ec51",
+      "name": "[T0c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        -180
+      ]
+    },
+    {
+      "id": "84f87b28-ac8e-5bd3-8eaf-341e7ac1a6cc",
+      "name": "[T0] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3487cdf6-f700-4fbd-92c2-bbb0e360d227",
+              "leftValue": "={{ $json.teclado === 'motivo_consejo' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "386d59dd-8b2d-578f-b47f-125a2d3f1007",
+      "name": "[T1] ¿motivo_consejo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e62ae2a4-68dc-495c-9a14-5f0060de1420",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "04d39a36-cd03-5f7d-87eb-02e3a42e7050",
+      "name": "[T1a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2900,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0055744-66bc-4b72-ad77-28aabfaf2211",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "776ced90-6c16-5578-aa2e-72f1d8ae82e3",
+      "name": "[T1b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consejo",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "320465d3-45f9-513f-b457-7f116471bb36",
+      "name": "[T1] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3500,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consejo",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "0f3cc187-fdb9-5dc4-b002-beca7a34d12d",
+      "name": "[T1] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3500,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ce864b6c-e6c1-5a08-ba30-d79776f94d78",
+      "name": "[T1] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3500,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consejo",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "33c42b2c-52f9-42fc-b9a8-be8395ad6402",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "452ef954-d523-5c3e-b809-e6dbfee7adab",
+      "name": "[T1c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        -180
+      ]
+    },
+    {
+      "id": "5a0e577e-0c10-555f-b871-c18a73669095",
+      "name": "[T1] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3500,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consulta",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Reclamo o aviso",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Reserva de amenity",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Pago de expensas",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🔧 Proveedores",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Urgencia",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Consejo",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4d40f8c-c8e4-429a-ac84-481b1f77b881",
+              "leftValue": "={{ $json.teclado === 'calificacion' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8b221edc-e729-5a52-bbb0-e38cd6738009",
+      "name": "[T2] ¿calificacion?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "605f0407-a2e2-495f-959e-160f7bf0b2fd",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "acef8213-502b-550e-80ea-54b1617c0825",
+      "name": "[T2a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4600,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6ea3d844-1e0a-43fd-88b7-93a091d29d08",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "49b07449-7dca-55e8-a346-4afb62a46f82",
+      "name": "[T2b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4900,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "2",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "3",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "4",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "5",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "be138808-2a23-518c-9fda-d818df75690a",
+      "name": "[T2] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        5200,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "2",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "3",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "4",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "5",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "a7925671-f38a-5938-b155-e164cd6b382b",
+      "name": "[T2] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        5200,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "8a255d91-1bec-5a3d-9f09-5ba195d86582",
+      "name": "[T2] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        5200,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "2",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "3",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "4",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "5",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "824f0f36-3bb6-483e-b7f0-4b95bff77f91",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "50c3edeb-0d42-5e6d-9549-8fed87468854",
+      "name": "[T2c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4900,
+        -180
+      ]
+    },
+    {
+      "id": "20cbc572-bd8f-5a95-8c92-a2a6048f130c",
+      "name": "[T2] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        5200,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "2",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "3",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "4",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "5",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "468f6415-42fd-4581-8ad0-8eeadcc4abfe",
+              "leftValue": "={{ $json.teclado === 'foto' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5148f7d1-20b5-528a-b5c2-02ce4bc86976",
+      "name": "[T3] ¿foto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb3c64d8-61b6-45fa-b489-2737fb61bea7",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "87be8cf9-49bc-58e4-93a8-664e4448654d",
+      "name": "[T3a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6300,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c7794260-7f55-4287-a27c-f9e3e28022fe",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "06fbd78e-264a-5fe0-8bbf-2ceb9da11079",
+      "name": "[T3b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6600,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Adjuntar foto",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "No, gracias",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "fc52402b-defd-51a9-b33b-628925f14ea2",
+      "name": "[T3] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        6900,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Adjuntar foto",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "No, gracias",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "0f466d7f-7dc6-5e16-811a-a4d71261ed56",
+      "name": "[T3] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        6900,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d9c177e5-f093-53ab-b89b-9228932aabe5",
+      "name": "[T3] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        6900,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Adjuntar foto",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "No, gracias",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28e8be09-f39a-4aec-aba0-e14b64d8d5fa",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1e6622ef-9862-55c2-9470-21299e314982",
+      "name": "[T3c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6600,
+        -180
+      ]
+    },
+    {
+      "id": "7fe6e6ef-2ddd-5758-9ab3-c9b668a0fe8a",
+      "name": "[T3] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        6900,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Adjuntar foto",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "No, gracias",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "70573780-4de8-4c1a-947f-8e0886381b98",
+              "leftValue": "={{ $json.teclado === 'menu_consejo' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "525692d7-ba74-5cff-9c89-a2b067464f63",
+      "name": "[T4] ¿menu_consejo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "83db1516-e383-4ba5-aadc-893a8abbd766",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d32d3968-a557-58ee-a475-ec3b9ffdd011",
+      "name": "[T4a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8000,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0487c548-2e76-49af-83c0-f29fc82314a8",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "55ae43c8-8171-5b1d-8e2b-bb7e3a533bac",
+      "name": "[T4b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8300,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Estado del edificio",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Trabajos",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Volver",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "dd4d2a39-ea13-5ca0-9f3b-7d6cdd72c686",
+      "name": "[T4] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        8600,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Estado del edificio",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Trabajos",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Volver",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "c258507e-4173-56fd-ada7-02a68b167ced",
+      "name": "[T4] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        8600,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4239eca0-6ea6-5f86-ac46-b05a675a9151",
+      "name": "[T4] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        8600,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Estado del edificio",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Trabajos",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Volver",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4e21cb56-7acf-4a83-a325-b6d992bc128a",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1686c88d-6373-5f24-825c-6c8f6d21eb00",
+      "name": "[T4c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        8300,
+        -180
+      ]
+    },
+    {
+      "id": "38eedef9-e5b7-5c5c-a11d-9b27d9a4da7c",
+      "name": "[T4] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        8600,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Estado del edificio",
+                    "additionalFields": {}
+                  },
+                  {
+                    "text": "Trabajos",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Volver",
+                    "additionalFields": {}
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e165ac8e-89db-4641-b5c1-6fbae38ee9aa",
+              "leftValue": "={{ $json.teclado === 'ninguno' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "272e5c21-5e18-5458-974f-18d96efd47a6",
+      "name": "[T5] ¿ninguno?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cb973ba8-fe3f-412d-918f-3ecafda7c1d7",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4e29a5ea-f46c-589f-b727-a916285cf269",
+      "name": "[T5a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9700,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c11eab7-1bb7-4231-b9f0-053efda35332",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7d698023-db7e-5bce-a893-bd9ccd5ad858",
+      "name": "[T5b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10000,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "bf200179-5f41-54c8-8832-1be574ff60c7",
+      "name": "[T5] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        10300,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "c4f9a92b-04c9-5935-8749-4e009374e6d3",
+      "name": "[T5] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        10300,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "bf78c42e-00b2-5439-8526-3e58d414d106",
+      "name": "[T5] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        10300,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "none"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8e64d964-3327-4b5f-8c8f-ec28507381bf",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "30f903c8-12ac-599a-86d2-ed192b661fe4",
+      "name": "[T5c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10000,
+        -180
+      ]
+    },
+    {
+      "id": "15a787f2-2149-58e7-a388-ec56f3e5789f",
+      "name": "[T5] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        10300,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "none"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "id": "eb99fb0c-120f-570e-8696-62a06a6580ca",
+      "name": "Nota entrada",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -220
+      ],
+      "parameters": {
+        "content": "## [A] Contrato del emisor\nValida destinatario, medio y variante. Los errores vuelven al llamador.",
+        "width": 700,
+        "height": 560,
+        "color": 1
+      }
+    },
+    {
+      "id": "761ab007-2599-50df-9374-e5bfe40fb394",
+      "name": "Nota motivo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T0] motivo\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "7746a36f-c808-58c8-98bf-42ad008e0de0",
+      "name": "Nota motivo_consejo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2500,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T1] motivo_consejo\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "56d106a7-006d-54e8-8719-36a374fb76f6",
+      "name": "Nota calificacion",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4200,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T2] calificacion\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "d7a19dbb-bd8c-56db-9b2e-9e1e82c5530b",
+      "name": "Nota foto",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5900,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T3] foto\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "86891888-dd5e-527c-887e-55032cf9305a",
+      "name": "Nota menu_consejo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7600,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T4] menu_consejo\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "0cc66df8-23ce-562d-b9d0-5860863f2bfd",
+      "name": "Nota ninguno",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        9300,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T5] ninguno\nArma un solo teclado para texto y audio. Conserva el régimen de reintento del llamador.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    },
+    {
+      "id": "6c71a275-5e85-5c7e-b9f8-ed699a689ab9",
+      "name": "Nota título",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -800
+      ],
+      "parameters": {
+        "content": "# Util · Emisor y teclados\nEnvía texto o audio y restaura el teclado correspondiente.",
+        "width": 1800,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "468f6415-42fd-4581-8ad0-8eeadcc4abfe",
+              "leftValue": "={{ $json.teclado === 'pedido_tipo' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "70580849-63e3-51d6-a534-ee52c53b28c3",
+      "name": "[T6] ¿pedido_tipo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb3c64d8-61b6-45fa-b489-2737fb61bea7",
+              "leftValue": "={{ $json.medio === 'audio' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "42bf158e-2594-5c58-99b7-b69079b9237b",
+      "name": "[T6a] ¿Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11400,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c7794260-7f55-4287-a27c-f9e3e28022fe",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "977fba2e-a9b7-53c7-bc69-61b90134c285",
+      "name": "[T6b] ¿Reintentar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11700,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Llave de ingreso"
+                  },
+                  {
+                    "text": "Control de cochera"
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Otro"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7ebb3ffe-cebf-5683-b243-ba5f57a822d9",
+      "name": "[T6] Enviar texto con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        12000,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Llave de ingreso"
+                  },
+                  {
+                    "text": "Control de cochera"
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Otro"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        },
+        "additionalFields": {
+          "appXXXXXXXXXXX003": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "989db9bc-4e19-5644-ad54-0bb191181b26",
+      "name": "[T6] Enviar texto sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        12000,
+        180
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f1b8f966-79da-5b35-ada2-d53d88640776",
+      "name": "[T6] Enviar audio con reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        12000,
+        -360
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Llave de ingreso"
+                  },
+                  {
+                    "text": "Control de cochera"
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Otro"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28e8be09-f39a-4aec-aba0-e14b64d8d5fa",
+              "leftValue": "={{ $json.reintentar === 'si' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a593f70-94c5-52d0-b7c7-d72400dd3453",
+      "name": "[T6c] ¿Reintentar audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        11700,
+        -180
+      ]
+    },
+    {
+      "id": "025ef600-ed97-52b1-b24d-1e95b2df8399",
+      "name": "[T6] Enviar audio sin reintento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        12000,
+        -180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAudio",
+        "chatId": "={{ $json.chat_id }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $json.texto }}",
+          "parse_mode": "HTML",
+          "appXXXXXXXXXXX003": false
+        },
+        "replyMarkup": "replyKeyboard",
+        "replyKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Llave de ingreso"
+                  },
+                  {
+                    "text": "Control de cochera"
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Otro"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "replyKeyboardOptions": {
+          "resize_keyboard": true,
+          "one_time_keyboard": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": null,
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": false
+    },
+    {
+      "id": "a23ce996-9d19-5e25-8553-8d5b00c1ec5f",
+      "name": "Nota pedido_tipo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        11000,
+        -500
+      ],
+      "parameters": {
+        "content": "## [T6] pedido_tipo\nPregunta el tipo de pedido y conserva el régimen de reintentos.",
+        "width": 1300,
+        "height": 850,
+        "color": 7
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada emisor": {
+      "main": [
+        [
+          {
+            "node": "[A2] Validar envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0] ¿motivo?": {
+      "main": [
+        [
+          {
+            "node": "[T0a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T1] ¿motivo_consejo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T0c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T0b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T0] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T0] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T0] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T0] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T0] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1] ¿motivo_consejo?": {
+      "main": [
+        [
+          {
+            "node": "[T1a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T2] ¿calificacion?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T1c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T1b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T1] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T1] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T1] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T1] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T1] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2] ¿calificacion?": {
+      "main": [
+        [
+          {
+            "node": "[T2a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T3] ¿foto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T2c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T2b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T2] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T2] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T2] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T2] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T2] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3] ¿foto?": {
+      "main": [
+        [
+          {
+            "node": "[T3a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T4] ¿menu_consejo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T3c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T3b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T3] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T3] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T3] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T3] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T3] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4] ¿menu_consejo?": {
+      "main": [
+        [
+          {
+            "node": "[T4a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T5] ¿ninguno?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T4c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T4b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T4] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T4] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T4] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T4] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T4] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5] ¿ninguno?": {
+      "main": [
+        [
+          {
+            "node": "[T5a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T6] ¿pedido_tipo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T5c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T5b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T5] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T5] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T5] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T5] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T5] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Validar envío": {
+      "main": [
+        [
+          {
+            "node": "[T0] ¿motivo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6] ¿pedido_tipo?": {
+      "main": [
+        [
+          {
+            "node": "[T6a] ¿Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T4] ¿menu_consejo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6a] ¿Audio?": {
+      "main": [
+        [
+          {
+            "node": "[T6c] ¿Reintentar audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T6b] ¿Reintentar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6b] ¿Reintentar?": {
+      "main": [
+        [
+          {
+            "node": "[T6] Enviar texto con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T6] Enviar texto sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6] Enviar texto con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6] Enviar texto sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6] Enviar audio con reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6c] ¿Reintentar audio?": {
+      "main": [
+        [
+          {
+            "node": "[T6] Enviar audio con reintento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[T6] Enviar audio sin reintento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[T6] Enviar audio sin reintento": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[E1] Propagar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60,
+    "errorWorkflow": "WF00000000000021",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

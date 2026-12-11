@@ -1,0 +1,2612 @@
+{
+  "id": "WF00000000000002",
+  "name": "Consorcio Airtable M2 · reservas",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "a460ddf1-7d47-5498-8746-b234e5eae2a4",
+      "name": "[A1] Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        40,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "evento"
+            },
+            {
+              "name": "operacion"
+            },
+            {
+              "name": "inicio"
+            },
+            {
+              "name": "fin"
+            },
+            {
+              "name": "usuario"
+            },
+            {
+              "name": "unidad"
+            },
+            {
+              "name": "aprobado_por"
+            },
+            {
+              "name": "edificio"
+            },
+            {
+              "name": "amenity"
+            },
+            {
+              "name": "limpieza",
+              "type": "boolean"
+            },
+            {
+              "name": "cargo_limpieza",
+              "type": "number"
+            },
+            {
+              "name": "canal"
+            },
+            {
+              "name": "version_asistente"
+            },
+            {
+              "name": "decidido_por"
+            },
+            {
+              "name": "fecha_decision"
+            },
+            {
+              "name": "motivo_decision"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0d09ef69-19d6-5576-bba8-bba462d08207",
+      "name": "[A2] Validar formato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r=$json; const re=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/; function valid(s){if(typeof s!=='string'||!re.test(s))return false; const [y,m,d,h,mi]=s.match(/\\d+/g).map(Number); const t=new Date(Date.UTC(y,m-1,d,h,mi));return y>=1000&&t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d&&t.getUTCHours()===h&&t.getUTCMinutes()===mi;} const ok=typeof r.edificio==='string'&&/^[A-Za-z0-9_-]+$/.test(r.edificio)&&typeof r.amenity==='string'&&r.amenity.trim().length>0&&typeof r.limpieza==='boolean'&&typeof r.cargo_limpieza==='number'&&Number.isFinite(r.cargo_limpieza)&&r.cargo_limpieza>=0&&(!r.limpieza?r.cargo_limpieza===0:true)&&valid(r.inicio)&&valid(r.fin)&&r.inicio.slice(0,10)===r.fin.slice(0,10)&&r.inicio<r.fin&&Date.parse(r.inicio+'-03:00')>Date.now();return [{json:{valido:ok}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "daa7df7b-dae2-5540-a114-97645db38e16",
+      "name": "[A3] ¿Formato válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a6cf97c7-b1db-5cd9-a9a3-5260f9e2884a",
+      "name": "[A4] Formato inválido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1240,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json; return [{json:{status:'error',worker:'reservas',traceId:r.traceId,data:{mensaje:'Necesito fecha, hora de inicio y hora de fin válidas, por ejemplo: 2 de diciembre de 14 a 16.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0001bef5-f62c-510f-a51d-30ef06059f53",
+      "name": "[B1] Consultar reservas del día",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        6670,
+        0
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX002"
+        },
+        "filterByFormula": "={{ (()=>{const r=$('[L0] Versiones').first().json;const q=s=>String(s).replace(/\\\\/g,'\\\\\\\\').replace(/'/g,\"\\\\'\");return \"AND(IS_SAME({fecha}, '\"+q(r.inicio.slice(0,10))+\"', 'day'),{estado} != 'Cancelada',{edificio}='\"+q(r.edificio)+\"',{amenity}='\"+q(r.amenity)+\"')\";})() }}",
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "084af227-ecbc-53ed-b449-a1454df6195d",
+      "name": "[B2] Comprobar solapamiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6970,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json; const all=$input.all().map(x=>x.json); const hh=/^([01]\\d|2[0-3]):[0-5]\\d$/; let conflicto=null; for(const row of all){ if(Object.keys(row).length===0)continue; if(!row.id||!row.fields||!hh.test(row.fields.hora_inicio||'')||!hh.test(row.fields.hora_fin||'')||row.fields.hora_inicio>=row.fields.hora_fin)throw Error('Reserva del día mal formada'); const f=row.fields; if(f.edificio!==r.edificio||f.amenity!==r.amenity)throw Error('Reserva de otro edificio o amenity'); const mismo=r.operacion==='registrar'&&r.evento&&f.id_reserva===r.evento&&f.edificio===r.edificio&&f.amenity===r.amenity&&f.fecha===r.inicio.slice(0,10)&&f.hora_inicio===r.inicio.slice(11,16)&&f.hora_fin===r.fin.slice(11,16)&&Array.isArray(f.usuario)&&f.usuario.includes(r.usuario)&&Array.isArray(f.unidad)&&f.unidad.includes(r.unidad); if(!mismo&&f.hora_inicio<r.fin.slice(11,16)&&f.hora_fin>r.inicio.slice(11,16)){conflicto={inicio:f.hora_inicio,fin:f.hora_fin};break;} } return [{json:{disponible:!conflicto,conflicto}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ec10d639-fe92-5f1f-9d25-934c63050b5f",
+      "name": "[B3] ¿Disponible?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7270,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.disponible === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5c7c8055-dfca-57e3-a9a3-3845a51f6e20",
+      "name": "[B4] Sin disponibilidad",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7570,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json; return [{json:{status:'error',worker:'reservas',traceId:r.traceId,data:{mensaje:`Ese horario del ${r.amenity} ya está ocupado, probá con otro.`,conflicto:$json.conflicto}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "69b972e1-b8e8-58f0-a807-cd092ce93c3b",
+      "name": "[C1] Operación",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        9050,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('[L0] Versiones').first().json.operacion }}",
+                    "rightValue": "verificar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "verificar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('[L0] Versiones').first().json.operacion }}",
+                    "rightValue": "registrar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "registrar"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      }
+    },
+    {
+      "id": "ec7319a5-05f0-5caa-944a-c2c2189f8556",
+      "name": "[C2] Libre para aprobar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9350,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json;return [{json:{status:'pending',worker:'reservas',traceId:r.traceId,data:{mensaje:`El horario del ${r.amenity} está libre. Lo enviamos a Administración para confirmar.`,inicio:r.inicio,fin:r.fin}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "b1c3cf5e-543a-5bc1-9a2f-dc227c144b61",
+      "name": "[D1] Buscar reserva existente",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        9790,
+        0
+      ],
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX002"
+        },
+        "filterByFormula": "={{ '{id_reserva} = ' + JSON.stringify(String($('[L0] Versiones').first().json.evento ?? '')) }}",
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "62ddb0c8-bd34-5f11-b0b9-cd8276ab8d78",
+      "name": "[D1a] Validar búsqueda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10090,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json; if(!['evento','usuario','unidad','aprobado_por'].every(k=>typeof r[k]==='string'&&r[k].trim())) throw Error('Faltan datos de registro o aprobación'); const a=$input.all().map(i=>i.json); if(a.length===1&&Object.keys(a[0]).length===0)return [{json:{}}]; if(a.length!==1||!a[0].id||!a[0].fields||a[0].fields.id_reserva!==r.evento)throw Error('Resultado de búsqueda inválido o duplicado');const f=a[0].fields;if(f.edificio!==r.edificio||f.amenity!==r.amenity||Boolean(f.limpieza)!==r.limpieza||Number(f.cargo_limpieza||0)!==r.cargo_limpieza||f.fecha!==r.inicio.slice(0,10)||f.hora_inicio!==r.inicio.slice(11,16)||f.hora_fin!==r.fin.slice(11,16)||!f.usuario?.includes(r.usuario)||!f.unidad?.includes(r.unidad)||f.estado!=='Confirmada')throw Error('El evento ya pertenece a otra reserva');return [{json:a[0]}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ea711fee-4922-59fd-a1b2-af1acef50495",
+      "name": "[D2] ¿Ya existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10390,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00fd2f8b-2b14-5375-b7b5-7cad02ab3035",
+      "name": "[D2a] Resultado existente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10690,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json;const f=$json.fields;const [y,m,d]=f.fecha.split('-');return [{json:{status:'success',worker:'reservas',traceId:r.traceId,data:{id_reserva:f.id_reserva,mensaje:`Tu reserva de ${r.amenity} quedó confirmada para el ${d}/${m}/${y} de ${f.hora_inicio} a ${f.hora_fin}.`}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "98dca71e-bd56-5a81-b81f-6d3d24fe3e73",
+      "name": "[D3] Crear reserva",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        10690,
+        180
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX002"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_reserva": "={{ $('[L0] Versiones').first().json.evento }}",
+            "unidad": "={{ [$('[L0] Versiones').first().json.unidad] }}",
+            "usuario": "={{ [$('[L0] Versiones').first().json.usuario] }}",
+            "fecha": "={{ $('[L0] Versiones').first().json.inicio.slice(0,10) }}",
+            "hora_inicio": "={{ $('[L0] Versiones').first().json.inicio.slice(11,16) }}",
+            "hora_fin": "={{ $('[L0] Versiones').first().json.fin.slice(11,16) }}",
+            "estado": "Confirmada",
+            "aprobado_por": "={{ $('[L0] Versiones').first().json.aprobado_por }}",
+            "fecha_solicitud": "={{ $now.toISO() }}",
+            "edificio": "={{ $('[L0] Versiones').first().json.edificio }}",
+            "amenity": "={{ $('[L0] Versiones').first().json.amenity }}",
+            "limpieza": "={{ $('[L0] Versiones').first().json.limpieza }}",
+            "cargo_limpieza": "={{ $('[L0] Versiones').first().json.cargo_limpieza }}",
+            "origen": "ConsorcioIA",
+            "canal": "={{ $('[L0] Versiones').first().json.canal }}",
+            "ultima_interaccion": "={{ $now.toISO() }}",
+            "version_asistente": "={{ $('[L0] Versiones').first().json.version_asistente }}",
+            "decision": "aprobado",
+            "decidido_por": "={{ $('[L0] Versiones').first().json.decidido_por || \"Administración\" }}",
+            "fecha_decision": "={{ $('[L0] Versiones').first().json.fecha_decision }}",
+            "motivo_decision": "={{ $('[L0] Versiones').first().json.motivo_decision || \"\" }}"
+          },
+          "matchingColumns": [
+            "id_reserva"
+          ],
+          "schema": [
+            {
+              "id": "id_reserva",
+              "displayName": "id_reserva",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "unidad",
+              "displayName": "unidad",
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "usuario",
+              "displayName": "usuario",
+              "type": "array",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "hora_inicio",
+              "displayName": "hora_inicio",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "hora_fin",
+              "displayName": "hora_fin",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "aprobado_por",
+              "displayName": "aprobado_por",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "fecha_solicitud",
+              "displayName": "fecha_solicitud",
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "edificio",
+              "displayName": "edificio",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "amenity",
+              "displayName": "amenity",
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "limpieza",
+              "displayName": "limpieza",
+              "type": "boolean",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "cargo_limpieza",
+              "displayName": "cargo_limpieza",
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "display": true
+            },
+            {
+              "id": "origen",
+              "displayName": "origen",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "ultima_interaccion",
+              "displayName": "ultima_interaccion",
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "version_asistente",
+              "displayName": "version_asistente",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "decidido_por",
+              "displayName": "decidido_por",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "fecha_decision",
+              "displayName": "fecha_decision",
+              "type": "dateTime",
+              "canBeUsedToMatch": false,
+              "display": true
+            },
+            {
+              "id": "motivo_decision",
+              "displayName": "motivo_decision",
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "display": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d90ed334-70be-5061-bcde-3dd5bbb97bd9",
+      "name": "[D4] Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10990,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json;const [y,m,d]=r.inicio.slice(0,10).split('-');return [{json:{status:'success',worker:'reservas',traceId:r.traceId,data:{id_reserva:r.evento,mensaje:`Tu reserva de ${r.amenity} quedó confirmada para el ${d}/${m}/${y} de ${r.inicio.slice(11,16)} a ${r.fin.slice(11,16)}.`}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f7066989-0346-5e3d-91fe-d34e4db10820",
+      "name": "[Ee1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8010,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json;const e=typeof $json.error==='string'?$json.error:($json.error?.description??$json.error?.message??$json.message??'Entrada inválida o dato no encontrado');return [{json:{traceId:r.traceId,bloque:'reservas',nodo:$prevNode.name,mensaje:String(e)}}];"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "27dd6efe-a90b-54ac-8605-49f726f58b6c",
+      "name": "[Ee2] Avisar errores",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        8310,
+        500
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'Error worker '+$workflow.name+' | nodo: '+$json.nodo+' | '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "330a1e4a-c114-50dc-8e75-cb1ea480c4e8",
+      "name": "[Ee3] Contingencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8610,
+        500
+      ],
+      "parameters": {
+        "jsCode": "const r=$('[L0] Versiones').first().json; const aviso=$json.ok===true; return [{json:{status:'error',worker:'reservas',traceId:r.traceId,data:{mensaje:aviso?'No pude procesar la reserva. Ya avisamos a Administración.':'No pude procesar la reserva. Por favor, contactá a la Administración.'}}}];"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "65bfc085-1fb8-5362-a16f-4778fc89aee0",
+      "name": "Nota Worker Reservas · Entregable 2 · Función 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -850
+      ],
+      "parameters": {
+        "content": "## Worker Reservas · Entregable 2 · Función 2\nDisponibilidad y registro del SUM.",
+        "width": 750,
+        "height": 180,
+        "color": 7
+      }
+    },
+    {
+      "id": "e824c587-a407-56b0-af9f-06b944537ea2",
+      "name": "Nota [A] Entrada y formato",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "content": "## [A] Entrada y formato\nValida fechas futuras y horas del mismo día.\nVersión de prompt: n/a.",
+        "width": 1440,
+        "height": 360,
+        "color": 1
+      }
+    },
+    {
+      "id": "40b00b52-cda7-5ee1-b5e5-e35bfcdc8b8b",
+      "name": "Nota [B] Disponibilidad",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6630,
+        -40
+      ],
+      "parameters": {
+        "content": "## [B] Disponibilidad\nConsulta y detecta solapamientos.",
+        "width": 1140,
+        "height": 360,
+        "color": 5
+      }
+    },
+    {
+      "id": "9ac4f904-ba0a-58ff-8022-320e5f4e138c",
+      "name": "Nota [C] Operación",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        9010,
+        -220
+      ],
+      "parameters": {
+        "content": "## [C] Operación\nDistingue verificación y registro.",
+        "width": 540,
+        "height": 360,
+        "color": 5
+      }
+    },
+    {
+      "id": "62e1717d-47c7-5b30-903b-342f996f7e41",
+      "name": "Nota [D] Registrar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        9750,
+        -220
+      ],
+      "parameters": {
+        "content": "## [D] Registrar\nEvita duplicados y confirma reservas aprobadas.",
+        "width": 1440,
+        "height": 540,
+        "color": 5
+      }
+    },
+    {
+      "id": "8f6e16f6-b901-51d1-a6ad-fbb3d120a954",
+      "name": "Nota [E] Errores",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        7970,
+        460
+      ],
+      "parameters": {
+        "content": "## [E] Errores\nAvisa a Administración y devuelve contingencia.",
+        "width": 840,
+        "height": 180,
+        "color": 6
+      }
+    },
+    {
+      "id": "f2133ad5-dcee-531b-8de6-f67a45ce9991",
+      "name": "[L0] Versiones",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b9ccd943-0fff-4d49-a005-cead7708bb9a",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $json.traceId || 'sin-traceId-'+$execution.id }}"
+            },
+            {
+              "id": "56c68c96-86e7-417e-9e5b-b6a05b4ded66",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "n/a"
+            },
+            {
+              "id": "a91a549e-7f2d-4cad-bd25-b28af2e9c5fd",
+              "name": "_traceIdAusente",
+              "type": "boolean",
+              "value": "={{ !$json.traceId }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "5d2b95cc-bdb3-5900-a3a4-112616bf41e0",
+      "name": "[Le0] ¿Falta traceId?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1730,
+        -700
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fdf5ab4f-5047-4ed7-ac21-d8f5c722d931",
+              "leftValue": "={{ $json._traceIdAusente }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'No llegó traceId en '+$workflow.name+'; se usó un identificador alternativo.\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "5659abf0-d529-5597-9cdc-ce01aa509973",
+      "name": "[Le1] Avisar traceId ausente",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2030,
+        -700
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "72364c0e-0cae-52bc-9fb1-a983d14d4765",
+      "name": "[L-R00] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2980,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "19f2e157-13e6-5d90-8589-70de57eb8f8e",
+      "name": "[L-R01] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2930,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7a3a651f-b849-4f22-a397-43c864914caf",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "f5ca4848-ba1a-47a0-9b3a-aa0fb7421be0",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "b53cae76-aa0d-4b34-b8b7-db4ab606110d",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[A4]"
+            },
+            {
+              "id": "7ebfe708-6d75-4810-91c5-51fbf6aca151",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "7920ad27-8608-44c7-bb97-d40829f08b97",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "e025337e-6d90-4dd9-963f-8a28562cf5f5",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "f6d852a1-0b8a-49f9-ac3c-a4a09215a45b",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "4a94a35c-369a-4b3c-8463-38551d83e649",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "52b22e0d-47a7-4666-adb6-dbafe0acd51d",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "fbb02745-ef34-5e72-a642-052ad9b23bfb",
+      "name": "[L-R02] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3230,
+        160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5b49ab3c-f8ba-5511-b2f4-8a44eb93faf8",
+      "name": "[L-R10] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "f5ee3159-4354-52f9-86ff-2edf9156f15e",
+      "name": "[L-R11] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4030,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "79c1df9f-dc81-42cc-987e-f1fe68f8772c",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "66c459af-54fd-4d6a-a56a-1b8b121def0d",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "41049325-b47a-432d-8fbe-6bbbc32e8f68",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[B4]"
+            },
+            {
+              "id": "a71d1d61-e8b8-4be0-a6aa-c042bdc270da",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "e24b9fbc-5d9d-4403-9b99-e0f431d6d99d",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "37bc8224-520e-4ea4-95c5-a6f0b4963ba5",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "e2a8d512-6ca8-4869-b7e7-a6d8428c9fde",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "e15e5e5d-979b-43d7-8542-ca4e25f5aa1d",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "503ea1a1-63a4-4d47-8a1c-60b4925b1a19",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d0f029df-3e2c-5eb3-b1b9-f48418f787d0",
+      "name": "[L-R12] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4330,
+        160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "d6dcbabc-1ed1-57cd-ad7f-b2d5e6780d28",
+      "name": "[L-R20] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "3ad4e016-bb10-59ad-b91c-2b89f17e1d0b",
+      "name": "[L-R21] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4530,
+        -200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20202b69-d614-4197-9e52-81bf6af0e890",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "41d3cb2b-0712-452a-84f3-26041971ff16",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "8aed79f9-2743-48fc-8134-023ed0de25f6",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[C2]"
+            },
+            {
+              "id": "43275722-2b33-4ce5-b263-c11a7b814015",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "8ca270f3-ee7a-482b-a894-d654bb8306c8",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "e5e67cf6-294e-4e3f-a6b5-15c345fd372b",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "8af43c5d-c995-4b1d-9ff4-c1e0e0242bb7",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "e9108d1d-73f2-42d3-860f-592e02804d41",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "ec63f5ef-4268-4fce-a74b-4377fcf4c5f8",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2489db41-bb07-5968-9c83-65165d208142",
+      "name": "[L-R22] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4830,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b98bba36-690b-5728-b12d-52f612f01b43",
+      "name": "[L-R30] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5980,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "31e30327-890f-52f4-9ce1-70a8dad5e17b",
+      "name": "[L-R31] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5630,
+        -200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "84285d14-8ade-4f36-8c51-58043022e8de",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "6b161f6b-42c2-4bda-957c-4de79150d15b",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "d4d09d7c-5f21-459b-889f-2527d664289c",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[D2a]"
+            },
+            {
+              "id": "d0b3e6c5-209c-44c4-a254-8ef18105d935",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "c66fb20c-8e89-4a9c-9420-215eaa9323c7",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "7803b0b1-75d0-49a3-93ae-16c7543c7d99",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "9352911c-53fd-4aef-8be1-81a63d497f1c",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "44f1695e-e06a-469b-95b4-fc23b02a98fa",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "658da679-b225-418f-b360-176f91f555ce",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c18a939f-d759-579a-a212-41f617370a2a",
+      "name": "[L-R32] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        5930,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c9d7d6ad-5ac2-5f2b-a490-125dca8ca463",
+      "name": "[L-R40] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5980,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "487732b0-97b9-58be-8fb9-9aff881452df",
+      "name": "[L-R41] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5930,
+        160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a14c56c-ce72-4c4c-bd44-7d4cdd9b1e84",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "87d52b15-51a6-4dc3-992f-ea79bb959a46",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "a07263a5-efb9-4226-bf7a-1a903d53eb94",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[D4]"
+            },
+            {
+              "id": "2cef8e06-157d-4103-988c-051e3a95d4b8",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "b9604eb6-d73c-4a16-857f-47ce858e2bdb",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "41596c3b-f6b1-451a-a7c0-bf3269e9e4c7",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "225ae582-3607-439b-be61-bd9b9fd344ba",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "ce91555d-1b24-4f83-bb64-20d69fed7934",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "5f407715-b233-4ea4-99e1-10e9e98c27ed",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "38731211-de9c-5228-8266-6ca84a533174",
+      "name": "[L-R42] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        6230,
+        160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "df72172e-bd19-55b4-b431-1dd43404c43f",
+      "name": "[L-R50] Devolver salida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3780,
+        680
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "id": "e69684d5-3f7a-57bc-812b-c7aeb9d851a0",
+      "name": "[L-R51] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3730,
+        -420
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e86c21ae-edc5-4c9c-9f52-23376ced2444",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "457f87f2-2e7d-4259-97f5-61bb06eec7b6",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "aea587b0-686a-4e29-8dee-0769e2a39731",
+              "name": "nodeName",
+              "type": "string",
+              "value": "[Ee3]"
+            },
+            {
+              "id": "bb6e554c-965a-42f4-823c-54eb79338488",
+              "name": "evento_log",
+              "type": "string",
+              "value": "resultado_worker"
+            },
+            {
+              "id": "cbf9c620-ea06-4029-b996-a2ae49ce76f8",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.data.mensaje }}"
+            },
+            {
+              "id": "24ae1f95-8b33-46a6-8cfe-4e588788241a",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "7041118b-3579-45c7-ab1d-4429698aa3d0",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "07cb17d9-5e1c-4b53-adc6-278df0bb4053",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "dc40bf80-8d07-430e-8b71-1cb475ac0c90",
+              "name": "resultado",
+              "type": "string",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "3de19640-0c2a-5a6e-8e31-e85b0f709f52",
+      "name": "[L-R52] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        4030,
+        -420
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "31866ed8-20d7-5220-a7ae-4943614af482",
+      "name": "[L-E1] Datos para log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3130,
+        -240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7a3d3164-15b0-4f92-ac4d-99999d4c3a84",
+              "name": "traceId",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.traceId }}"
+            },
+            {
+              "id": "d2f10bb8-0bbe-44fb-b512-61edd58c1461",
+              "name": "workflow",
+              "type": "string",
+              "value": "Consorcio Airtable M2 · reservas"
+            },
+            {
+              "id": "9ce53754-afbd-4731-88b0-eab1ddb6072c",
+              "name": "nodeName",
+              "type": "string",
+              "value": "={{ $json.nodo }}"
+            },
+            {
+              "id": "2911ce5a-65c4-4867-9b80-d80834a6ee0b",
+              "name": "evento_log",
+              "type": "string",
+              "value": "error"
+            },
+            {
+              "id": "bbd20f42-7fc2-480d-84ce-728b61fed09a",
+              "name": "toolOutput",
+              "type": "string",
+              "value": "={{ $json.mensaje }}"
+            },
+            {
+              "id": "b704c85a-1e85-422f-abcf-7a8ea4a314ba",
+              "name": "systemPromptSnapshot",
+              "type": "string",
+              "value": "={{ $('[L0] Versiones').first().json.systemPromptSnapshot }}"
+            },
+            {
+              "id": "32dd1100-41ce-49f6-9da5-11145db8532a",
+              "name": "confidenceScore",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "1c126075-a26c-4b78-bccc-55298384c3ed",
+              "name": "veredicto",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "b789d6f4-62f6-485c-9b9b-09f2ed75b364",
+              "name": "resultado",
+              "type": "string",
+              "value": "error"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "09d0b68c-f762-53a6-8b8f-be3ffd311794",
+      "name": "[L-E2] Util · Log",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        3430,
+        -240
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000022"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "traceId": "={{ $json.traceId }}",
+            "workflow": "={{ $json.workflow }}",
+            "nodeName": "={{ $json.nodeName }}",
+            "evento_log": "={{ $json.evento_log }}",
+            "toolOutput": "={{ $json.toolOutput }}",
+            "systemPromptSnapshot": "={{ $json.systemPromptSnapshot }}",
+            "confidenceScore": "={{ $json.confidenceScore }}",
+            "veredicto": "={{ $json.veredicto }}",
+            "resultado": "={{ $json.resultado }}"
+          },
+          "schema": [
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "nodeName",
+              "displayName": "nodeName",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "evento_log",
+              "displayName": "evento_log",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "toolOutput",
+              "displayName": "toolOutput",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "systemPromptSnapshot",
+              "displayName": "systemPromptSnapshot",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "confidenceScore",
+              "displayName": "confidenceScore",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "veredicto",
+              "displayName": "veredicto",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "695cadce-404c-5743-986c-1158e11f328f",
+      "name": "Nota [L] · ampliación 08b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        -740
+      ],
+      "parameters": {
+        "content": "## [L] Proceso\nNodos del bloque y sus carriles.",
+        "color": 6,
+        "width": 4790,
+        "height": 1560
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada": {
+      "main": [
+        [
+          {
+            "node": "[L0] Versiones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Validar formato": {
+      "main": [
+        [
+          {
+            "node": "[A3] ¿Formato válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] ¿Formato válido?": {
+      "main": [
+        [
+          {
+            "node": "[B1] Consultar reservas del día",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[A4] Formato inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Consultar reservas del día": {
+      "main": [
+        [
+          {
+            "node": "[B2] Comprobar solapamiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] Comprobar solapamiento": {
+      "main": [
+        [
+          {
+            "node": "[B3] ¿Disponible?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3] ¿Disponible?": {
+      "main": [
+        [
+          {
+            "node": "[C1] Operación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[B4] Sin disponibilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Operación": {
+      "main": [
+        [
+          {
+            "node": "[C2] Libre para aprobar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[D1] Buscar reserva existente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D1] Buscar reserva existente": {
+      "main": [
+        [
+          {
+            "node": "[D1a] Validar búsqueda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D1a] Validar búsqueda": {
+      "main": [
+        [
+          {
+            "node": "[D2] ¿Ya existe?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D2] ¿Ya existe?": {
+      "main": [
+        [
+          {
+            "node": "[D2a] Resultado existente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[D3] Crear reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D3] Crear reserva": {
+      "main": [
+        [
+          {
+            "node": "[D4] Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Avisar errores",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-E1] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Avisar errores": {
+      "main": [
+        [
+          {
+            "node": "[Ee3] Contingencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] Formato inválido": {
+      "main": [
+        [
+          {
+            "node": "[L-R00] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R01] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B4] Sin disponibilidad": {
+      "main": [
+        [
+          {
+            "node": "[L-R10] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R11] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C2] Libre para aprobar": {
+      "main": [
+        [
+          {
+            "node": "[L-R20] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R21] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D2a] Resultado existente": {
+      "main": [
+        [
+          {
+            "node": "[L-R30] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R31] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[D4] Resultado": {
+      "main": [
+        [
+          {
+            "node": "[L-R40] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R41] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L0] Versiones": {
+      "main": [
+        [
+          {
+            "node": "[A2] Validar formato",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[Le0] ¿Falta traceId?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Le0] ¿Falta traceId?": {
+      "main": [
+        [
+          {
+            "node": "[Le1] Avisar traceId ausente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R01] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R02] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R11] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R12] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R21] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R22] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R31] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R32] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R41] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R42] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee3] Contingencia": {
+      "main": [
+        [
+          {
+            "node": "[L-R50] Devolver salida",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "[L-R51] Datos para log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-R51] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-R52] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[L-E1] Datos para log": {
+      "main": [
+        [
+          {
+            "node": "[L-E2] Util · Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires",
+    "executionTimeout": 60,
+    "binaryMode": "separate",
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

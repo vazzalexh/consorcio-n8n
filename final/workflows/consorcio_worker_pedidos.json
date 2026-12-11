@@ -1,0 +1,1292 @@
+{
+  "id": "WF00000000000012",
+  "name": "Consorcio · Worker · Pedidos",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "09202dcc-2a7d-545b-96f3-5b8e52bac3cb",
+      "name": "[A1] Entrada pedidos",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "traceId"
+            },
+            {
+              "name": "operacion"
+            },
+            {
+              "name": "evento"
+            },
+            {
+              "name": "usuario"
+            },
+            {
+              "name": "unidad"
+            },
+            {
+              "name": "edificio"
+            },
+            {
+              "name": "chat_id"
+            },
+            {
+              "name": "tipo"
+            },
+            {
+              "name": "cantidad",
+              "type": "number"
+            },
+            {
+              "name": "motivo_vecino"
+            },
+            {
+              "name": "record_id"
+            },
+            {
+              "name": "id_pedido"
+            },
+            {
+              "name": "decision"
+            },
+            {
+              "name": "decidido_por"
+            },
+            {
+              "name": "fecha_decision"
+            },
+            {
+              "name": "motivo_decision"
+            },
+            {
+              "name": "cargo",
+              "type": "number"
+            },
+            {
+              "name": "mensaje_ts",
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8f655cf1-7f79-5b03-869d-49d7a2e55e5c",
+      "name": "[A2] Validar contrato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "'use strict';\nfunction validarVecino(input,usuario,unidad){if(!input||!usuario?.id||!unidad?.id||!usuario.fields||!unidad.fields)throw Error('Respuesta de usuario o unidad mal formada');const u=usuario.fields,v=unidad.fields,chat=String(input.chat_id||'');const registrado=usuario.id===input.usuario&&unidad.id===input.unidad&&u.activo===true&&u.edificio===input.edificio&&v.edificio===input.edificio&&Array.isArray(u.unidad)&&u.unidad.length===1&&u.unidad[0]===unidad.id&&String(u.telefono||'')===chat&&/^\\d+$/.test(chat)&&typeof v.id_unidad==='string'&&!!v.id_unidad.trim();if(!registrado)return {valido:false,mensaje:'Para pedir llaves o controles tenés que estar registrado en una unidad del edificio. Consultá con la Administración.'};return {valido:true,unidad:v.id_unidad,unidad_nombre:String(v.unidad||v.id_unidad)}}\nfunction validarPedido(input){if(!['llave_ingreso','control_cochera','otro'].includes(input.tipo))throw Error('Tipo de pedido inválido');const cantidad=input.cantidad==null||input.cantidad===''?1:Number(input.cantidad);if(!Number.isSafeInteger(cantidad)||cantidad<1)throw Error('Cantidad inválida');if(!String(input.evento||'').trim()||!String(input.traceId||'').trim()||!/^[A-Za-z0-9_-]+$/.test(String(input.edificio||'')))throw Error('Contrato de pedido inválido');return {tipo:input.tipo,cantidad,motivo_vecino:String(input.motivo_vecino||'').slice(0,1000)}}\nfunction pendiente(rows,edificio,unidad){if(!Array.isArray(rows))throw Error('Respuesta de búsqueda inválida');if(rows.some(r=>!r.id||!r.fields||r.fields.edificio!==edificio||r.fields.unidad!==unidad||r.fields.estado!=='pendiente'||!r.fields.id_pedido))throw Error('Pedido pendiente mal formado');if(rows.length>1)throw Error('Hay más de un pedido pendiente para la unidad');return rows[0]||null}\nfunction siguienteId(rows,edificio){if(!Array.isArray(rows))throw Error('Respuesta de IDs inválida');let max=0;const re=new RegExp('^PED-'+edificio.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')+'-(\\\\d{3})$');for(const r of rows){if(!r.id||!r.fields||r.fields.edificio!==edificio||typeof r.fields.id_pedido!=='string')throw Error('Pedido existente mal formado');const m=re.exec(r.fields.id_pedido);if(!m)throw Error('ID de pedido no numérico para el edificio');max=Math.max(max,Number(m[1]))}if(max>=999)throw Error('Numeración de pedidos agotada');return 'PED-'+edificio+'-'+String(max+1).padStart(3,'0')}\nfunction normalizarDecision(input){const d=String(input.decision||'').trim().toLowerCase();if(!['aprobar','rechazar'].includes(d))throw Error('Decisión inválida');const raw=input.cargo;if(raw!==null&&raw!==undefined&&raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0))throw Error('Cargo inválido');return {estado:d==='aprobar'?'aprobado':'rechazado',decision:d==='aprobar'?'aprobado':'rechazado',motivo_decision:String(input.motivo||'').trim().slice(0,1000),cargo:raw==null||raw===''?null:Number(raw)}}\n\n\n\n\nconst a=$input.first().json;if(a.operacion!=='registrar')throw Error('Operación no implementada');const b=validarPedido(a);return [{json:{...a,...b}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX003"
+        },
+        "id": "={{ $('[A2] Validar contrato').first().json.usuario }}",
+        "options": {}
+      },
+      "id": "c9c50075-7291-550a-936e-95d883fe2d8e",
+      "name": "[A3] Leer usuario",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "7d1792fa-765f-5a3d-9dc1-9d5269bfd12c",
+      "name": "[A4] Verificar usuario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const j=$json,a=$('[A2] Validar contrato').first().json;if(!j.id||!j.fields||j.id!==a.usuario)throw Error('Usuario mal formado');return [{json:j}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX006"
+        },
+        "id": "={{ $('[A2] Validar contrato').first().json.unidad }}",
+        "options": {}
+      },
+      "id": "6b6841db-ae57-5c7c-bcb1-dac2bd795995",
+      "name": "[A5] Leer unidad",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "fb6ad81f-599d-5f3f-bda2-2ac5208c9eae",
+      "name": "[A6] Validar vecino y unidad",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "'use strict';\nfunction validarVecino(input,usuario,unidad){if(!input||!usuario?.id||!unidad?.id||!usuario.fields||!unidad.fields)throw Error('Respuesta de usuario o unidad mal formada');const u=usuario.fields,v=unidad.fields,chat=String(input.chat_id||'');const registrado=usuario.id===input.usuario&&unidad.id===input.unidad&&u.activo===true&&u.edificio===input.edificio&&v.edificio===input.edificio&&Array.isArray(u.unidad)&&u.unidad.length===1&&u.unidad[0]===unidad.id&&String(u.telefono||'')===chat&&/^\\d+$/.test(chat)&&typeof v.id_unidad==='string'&&!!v.id_unidad.trim();if(!registrado)return {valido:false,mensaje:'Para pedir llaves o controles tenés que estar registrado en una unidad del edificio. Consultá con la Administración.'};return {valido:true,unidad:v.id_unidad,unidad_nombre:String(v.unidad||v.id_unidad)}}\nfunction validarPedido(input){if(!['llave_ingreso','control_cochera','otro'].includes(input.tipo))throw Error('Tipo de pedido inválido');const cantidad=input.cantidad==null||input.cantidad===''?1:Number(input.cantidad);if(!Number.isSafeInteger(cantidad)||cantidad<1)throw Error('Cantidad inválida');if(!String(input.evento||'').trim()||!String(input.traceId||'').trim()||!/^[A-Za-z0-9_-]+$/.test(String(input.edificio||'')))throw Error('Contrato de pedido inválido');return {tipo:input.tipo,cantidad,motivo_vecino:String(input.motivo_vecino||'').slice(0,1000)}}\nfunction pendiente(rows,edificio,unidad){if(!Array.isArray(rows))throw Error('Respuesta de búsqueda inválida');if(rows.some(r=>!r.id||!r.fields||r.fields.edificio!==edificio||r.fields.unidad!==unidad||r.fields.estado!=='pendiente'||!r.fields.id_pedido))throw Error('Pedido pendiente mal formado');if(rows.length>1)throw Error('Hay más de un pedido pendiente para la unidad');return rows[0]||null}\nfunction siguienteId(rows,edificio){if(!Array.isArray(rows))throw Error('Respuesta de IDs inválida');let max=0;const re=new RegExp('^PED-'+edificio.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')+'-(\\\\d{3})$');for(const r of rows){if(!r.id||!r.fields||r.fields.edificio!==edificio||typeof r.fields.id_pedido!=='string')throw Error('Pedido existente mal formado');const m=re.exec(r.fields.id_pedido);if(!m)throw Error('ID de pedido no numérico para el edificio');max=Math.max(max,Number(m[1]))}if(max>=999)throw Error('Numeración de pedidos agotada');return 'PED-'+edificio+'-'+String(max+1).padStart(3,'0')}\nfunction normalizarDecision(input){const d=String(input.decision||'').trim().toLowerCase();if(!['aprobar','rechazar'].includes(d))throw Error('Decisión inválida');const raw=input.cargo;if(raw!==null&&raw!==undefined&&raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0))throw Error('Cargo inválido');return {estado:d==='aprobar'?'aprobado':'rechazado',decision:d==='aprobar'?'aprobado':'rechazado',motivo_decision:String(input.motivo||'').trim().slice(0,1000),cargo:raw==null||raw===''?null:Number(raw)}}\n\n\n\n\nconst a=$('[A2] Validar contrato').first().json,u=$('[A4] Verificar usuario').first().json;return [{json:{...a,...validarVecino(a,u,$json)}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "02ce9ca5-1faf-51d1-8345-182b4c763676",
+      "name": "[A7] ¿Vecino válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "235712cf-7bec-53a6-895f-dabfe5746878",
+      "name": "[Z0] Devolver no registrado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[A6] Validar vecino y unidad').first().json;return [{json:{status:'error',worker:'pedidos',traceId:a.traceId,data:{mensaje:a.mensaje}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "06275af4-a17f-5d07-9951-bd777da70d81",
+      "name": "[B1] Buscar pedido pendiente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        0
+      ],
+      "parameters": {
+        "url": "={{ 'https://api.airtable.com/v0/appXXXXXXXXXXX001/tblXXXXXXXXXXX021?filterByFormula='+encodeURIComponent('AND({edificio}='+JSON.stringify($('[A6] Validar vecino y unidad').first().json.edificio)+',{unidad}='+JSON.stringify($('[A6] Validar vecino y unidad').first().json.unidad)+',{tipo}='+JSON.stringify($('[A6] Validar vecino y unidad').first().json.tipo)+',{estado}=\"pendiente\")')+'&maxRecords=2' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "62ed43ee-8cc8-5531-84ed-5e9faa5b655c",
+      "name": "[B2] Validar pendiente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "jsCode": "'use strict';\nfunction validarVecino(input,usuario,unidad){if(!input||!usuario?.id||!unidad?.id||!usuario.fields||!unidad.fields)throw Error('Respuesta de usuario o unidad mal formada');const u=usuario.fields,v=unidad.fields,chat=String(input.chat_id||'');const registrado=usuario.id===input.usuario&&unidad.id===input.unidad&&u.activo===true&&u.edificio===input.edificio&&v.edificio===input.edificio&&Array.isArray(u.unidad)&&u.unidad.length===1&&u.unidad[0]===unidad.id&&String(u.telefono||'')===chat&&/^\\d+$/.test(chat)&&typeof v.id_unidad==='string'&&!!v.id_unidad.trim();if(!registrado)return {valido:false,mensaje:'Para pedir llaves o controles tenés que estar registrado en una unidad del edificio. Consultá con la Administración.'};return {valido:true,unidad:v.id_unidad,unidad_nombre:String(v.unidad||v.id_unidad)}}\nfunction validarPedido(input){if(!['llave_ingreso','control_cochera','otro'].includes(input.tipo))throw Error('Tipo de pedido inválido');const cantidad=input.cantidad==null||input.cantidad===''?1:Number(input.cantidad);if(!Number.isSafeInteger(cantidad)||cantidad<1)throw Error('Cantidad inválida');if(!String(input.evento||'').trim()||!String(input.traceId||'').trim()||!/^[A-Za-z0-9_-]+$/.test(String(input.edificio||'')))throw Error('Contrato de pedido inválido');return {tipo:input.tipo,cantidad,motivo_vecino:String(input.motivo_vecino||'').slice(0,1000)}}\nfunction pendiente(rows,edificio,unidad,tipo){if(!Array.isArray(rows))throw Error('Respuesta de búsqueda inválida');if(rows.some(r=>!r.id||!r.fields||r.fields.edificio!==edificio||r.fields.unidad!==unidad||r.fields.tipo!==tipo||r.fields.estado!=='pendiente'||!r.fields.id_pedido))throw Error('Pedido pendiente mal formado');if(rows.length>1)throw Error('Hay más de un pedido pendiente para la unidad');return rows[0]||null}\nfunction siguienteId(rows,edificio){if(!Array.isArray(rows))throw Error('Respuesta de IDs inválida');let max=0;const re=new RegExp('^PED-'+edificio.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&')+'-(\\\\d{3})$');for(const r of rows){if(!r.id||!r.fields||r.fields.edificio!==edificio||typeof r.fields.id_pedido!=='string')throw Error('Pedido existente mal formado');const m=re.exec(r.fields.id_pedido);if(!m)throw Error('ID de pedido no numérico para el edificio');max=Math.max(max,Number(m[1]))}if(max>=999)throw Error('Numeración de pedidos agotada');return 'PED-'+edificio+'-'+String(max+1).padStart(3,'0')}\nfunction normalizarDecision(input){const d=String(input.decision||'').trim().toLowerCase();if(!['aprobar','rechazar'].includes(d))throw Error('Decisión inválida');const raw=input.cargo;if(raw!==null&&raw!==undefined&&raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0))throw Error('Cargo inválido');return {estado:d==='aprobar'?'aprobado':'rechazado',decision:d==='aprobar'?'aprobado':'rechazado',motivo_decision:String(input.motivo||'').trim().slice(0,1000),cargo:raw==null||raw===''?null:Number(raw)}}\n\n\n\n\nconst a=$('[A6] Validar vecino y unidad').first().json;if(!Array.isArray($json.records)||$json.records.length>2)throw Error('Búsqueda inválida');const r=pendiente($json.records,a.edificio,a.unidad,a.tipo);return [{json:{...a,existente:r}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c32b7c10-87a0-58ec-9e5e-def4986f52e4",
+      "name": "[B3] ¿Hay pendiente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ !!$json.existente }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "187f2982-83c8-59f4-b3e6-7519a20b50dc",
+      "name": "[Z1] Devolver pendiente existente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        180
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[B2] Validar pendiente').first().json,f=a.existente.fields,t=new Date(a.existente.createdTime);if(!Number.isFinite(t.getTime()))throw Error('Fecha de pedido inválida');const q=Object.fromEntries(new Intl.DateTimeFormat('es-AR',{timeZone:'America/Argentina/Buenos_Aires',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(t).map(x=>[x.type,x.value]));return [{json:{status:'pending',worker:'pedidos',traceId:a.traceId,data:{id_pedido:f.id_pedido,requiere_aprobacion:false,mensaje:'Ya tenés el pedido '+f.id_pedido+' pendiente desde el '+q.day+'/'+q.month+'/'+q.year+'. La Administración todavía lo está revisando.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "eeb7e46d-8631-5d0a-a7b2-1876bbc1adec",
+      "name": "[B4] Buscar ID de pedido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "url": "={{ 'https://api.airtable.com/v0/appXXXXXXXXXXX001/tblXXXXXXXXXXX021?filterByFormula='+encodeURIComponent('{id_pedido}='+JSON.stringify($('[B3a] Preparar ID de pedido').first().json.id_pedido))+'&maxRecords=2' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "9bf1670e-0096-5b87-b5d2-6a45cafe9557",
+      "name": "[B5] Preparar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[B3a] Preparar ID de pedido').first().json;if(!Array.isArray($json.records))throw Error('Búsqueda de ID inválida');if($json.records.length)throw Error('Ya existe un pedido con ese ID; reintentar en el minuto siguiente');return [{json:a}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "2edb634d-51c7-551d-b018-dbcf5683e6c9",
+      "name": "[B6] Crear pedido pendiente",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3900,
+        0
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX021"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_pedido": "={{ $('[B5] Preparar pedido').first().json.id_pedido }}",
+            "edificio": "={{ $('[B5] Preparar pedido').first().json.edificio }}",
+            "unidad": "={{ $('[B5] Preparar pedido').first().json.unidad }}",
+            "chat_id": "={{ $('[B5] Preparar pedido').first().json.chat_id }}",
+            "tipo": "={{ $('[B5] Preparar pedido').first().json.tipo }}",
+            "cantidad": "={{ $('[B5] Preparar pedido').first().json.cantidad }}",
+            "motivo_vecino": "={{ $('[B5] Preparar pedido').first().json.motivo_vecino }}",
+            "estado": "pendiente",
+            "traceId": "={{ $('[B5] Preparar pedido').first().json.traceId }}"
+          },
+          "matchingColumns": [
+            "id_pedido"
+          ],
+          "schema": [
+            {
+              "id": "id_pedido",
+              "displayName": "id_pedido",
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "edificio",
+              "displayName": "edificio",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "unidad",
+              "displayName": "unidad",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "motivo_vecino",
+              "displayName": "motivo_vecino",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "08e8b763-c299-5058-b0c0-2e2ff07e28b6",
+      "name": "[B7] Verificar pedido creado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[B5] Preparar pedido').first().json,f=$json.fields||{};if(!$json.id||f.id_pedido!==a.id_pedido||f.edificio!==a.edificio||f.unidad!==a.unidad||f.estado!=='pendiente'||f.traceId!==a.traceId)throw Error('No se verificó la creación del pedido');return [{json:{status:'pending',worker:'pedidos',traceId:a.traceId,data:{id_pedido:a.id_pedido,record_id:$json.id,unidad:a.unidad,unidad_nombre:a.unidad_nombre,tipo:a.tipo,cantidad:a.cantidad,motivo_vecino:a.motivo_vecino,requiere_aprobacion:true,mensaje:'Pedido registrado para revisión.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "17125b84-f397-59df-ac54-3704a91da4d7",
+      "name": "[Ee1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        320
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[A1] Entrada pedidos').first().json;return [{json:{traceId:String(a.traceId||''),bloque:'Pedidos',nodo:$prevNode.name,mensaje:String($json.error?.message||$json.error||$json.message||'Error').slice(0,300)}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'bloque: '+$json.bloque+' | nodo: '+$json.nodo+' | error: '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "97d2d1ab-2b45-586e-beba-b5f3e5329cf3",
+      "name": "[Ee2] Avisar error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3600,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "9d5fc2dd-d710-54e1-874d-c59cee5b70ab",
+      "name": "[Ee3] Devolver error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{status:'error',worker:'pedidos',traceId:$('[Ee1] Armar error').first().json.traceId,data:{mensaje:'No se pudo completar el pedido.'}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "97f388e0-3885-5c14-b99a-679677f2be0c",
+      "name": "Nota [A-B] Pedidos parcial",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ],
+      "parameters": {
+        "content": "## [A-B] Alta y control de pedidos\nValida vecino y tipo; detecta pendientes por unidad y tipo.\nUsa ID estable con tipo y minuto; conserva traceId.",
+        "width": 4600,
+        "height": 700,
+        "color": 5
+      }
+    },
+    {
+      "id": "c2212d53-112c-53c9-8830-588b89d59eb5",
+      "name": "Título Pedidos",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -650
+      ],
+      "parameters": {
+        "content": "# Consorcio · Worker · Pedidos\nRegistro y resolución de pedidos de acceso.",
+        "width": 1100,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "id": "f0fa31fd-8b86-566f-9821-5556f41c7830",
+      "name": "[A0] ¿Registrar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.operacion === 'registrar' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "00ce2c80-9813-53f3-af92-b5b2d1784873",
+      "name": "[C1] Validar resolución",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        1000
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[A1] Entrada pedidos').first().json;if(a.operacion!=='resolver'||!a.traceId||!a.record_id||!a.id_pedido||!a.edificio||!a.unidad||!['aprobar','rechazar'].includes(a.decision)||!a.decidido_por||!Number.isFinite(Date.parse(a.fecha_decision||'')))throw Error('Contrato de resolución inválido');const raw=a.decision==='aprobar'?a.cargo:null;if(raw!==null&&raw!==undefined&&raw!==''&&(!Number.isFinite(Number(raw))||Number(raw)<0))throw Error('Cargo inválido');return [{json:{...a,cargo:raw===null||raw===undefined||raw===''?null:Number(raw),estado:a.decision==='aprobar'?'aprobado':'rechazado',motivo_decision:String(a.motivo_decision||'').trim().slice(0,1000)}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX021"
+        },
+        "id": "={{ $('[C1] Validar resolución').first().json.record_id }}",
+        "options": {}
+      },
+      "id": "a6df8269-c11c-561d-8c19-c73a2d8c6b29",
+      "name": "[C2] Leer pedido",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        1000
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "558fc20b-148a-5fd1-838b-515f10e1b420",
+      "name": "[C3] Validar pedido a resolver",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        1000
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[C1] Validar resolución').first().json,f=$json.fields||{};if($json.id!==a.record_id||f.id_pedido!==a.id_pedido||f.edificio!==a.edificio||f.unidad!==a.unidad||f.traceId!==a.traceId)throw Error('Pedido no coincide con el contrato');if(!['pendiente',a.estado].includes(f.estado))throw Error('Pedido ya tiene otra decisión');if(f.estado===a.estado&&(f.decision!==a.estado||f.decidido_por!==a.decidido_por||String(f.motivo_decision||'')!==a.motivo_decision||((f.cargo??null)!==(a.cargo??null))))throw Error('La decisión ya registrada difiere de la solicitud');return [{json:{...a,requiere_actualizar:f.estado==='pendiente'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "60260f78-0e4f-5054-8e19-db9bbbbd22b7",
+      "name": "[C4] ¿Actualizar pedido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        1000
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.requiere_actualizar === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a8190f69-ff66-59b6-a018-fe9bf6472b03",
+      "name": "[C5] Guardar decisión",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1500,
+        1000
+      ],
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX021"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('[C1] Validar resolución').first().json.record_id }}",
+            "estado": "={{ $('[C1] Validar resolución').first().json.estado }}",
+            "decision": "={{ $('[C1] Validar resolución').first().json.estado }}",
+            "decidido_por": "={{ $('[C1] Validar resolución').first().json.decidido_por }}",
+            "fecha_decision": "={{ $('[C1] Validar resolución').first().json.fecha_decision }}",
+            "motivo_decision": "={{ $('[C1] Validar resolución').first().json.motivo_decision }}",
+            "cargo": "={{ $('[C1] Validar resolución').first().json.cargo }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "type": "string"
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "type": "string"
+            },
+            {
+              "id": "decision",
+              "displayName": "decision",
+              "type": "string"
+            },
+            {
+              "id": "decidido_por",
+              "displayName": "decidido_por",
+              "type": "string"
+            },
+            {
+              "id": "fecha_decision",
+              "displayName": "fecha_decision",
+              "type": "string"
+            },
+            {
+              "id": "motivo_decision",
+              "displayName": "motivo_decision",
+              "type": "string"
+            },
+            {
+              "id": "cargo",
+              "displayName": "cargo",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "4f1b3953-caef-5a28-888e-68707b306ed4",
+      "name": "[C6] Verificar decisión guardada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        1000
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[C1] Validar resolución').first().json,f=$json.fields||{};if($json.id!==a.record_id||f.id_pedido!==a.id_pedido||f.estado!==a.estado||f.decision!==a.estado||f.decidido_por!==a.decidido_por||Date.parse(f.fecha_decision||'')!==Date.parse(a.fecha_decision))throw Error('No se verificó la decisión');if(a.cargo!==null&&Number(f.cargo)!==a.cargo)throw Error('No se verificó el cargo');return [{json:a}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "fee68f5d-c0da-50a8-8cb3-2b44ead7dac0",
+      "name": "[C7] Devolver decisión",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        1000
+      ],
+      "parameters": {
+        "jsCode": "const a=$('[C1] Validar resolución').first().json;const motivo=a.motivo_decision;let mensaje;if(a.estado==='aprobado'){mensaje='Tu pedido '+a.id_pedido+' fue aprobado.'+(motivo?' '+motivo+(/[.!?]$/.test(motivo)?'':'.'):'');if(a.cargo!==null)mensaje+=' Cargo: $'+a.cargo.toLocaleString('es-AR',{maximumFractionDigits:2})+' a liquidar en expensas.'}else mensaje='Tu pedido '+a.id_pedido+' no fue aprobado.'+(motivo?' Motivo: '+motivo:'');return [{json:{status:'success',worker:'pedidos',traceId:a.traceId,data:{id_pedido:a.id_pedido,mensaje,decision:a.estado,cargo:a.cargo}}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c8b89f2c-fef3-5e04-b1db-62b938219c34",
+      "name": "Nota [C] Resolución parcial",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        780
+      ],
+      "parameters": {
+        "content": "## [C] Decisión de Administración · BORRADOR\nValida, guarda y comunica el resultado del pedido.\nFaltan HITL, logs y pruebas. NO INSTALAR.",
+        "width": 2500,
+        "height": 440,
+        "color": 4
+      }
+    },
+    {
+      "id": "90c4843a-ec57-57e8-b96d-3ba73ca769c7",
+      "name": "[B3a] Preparar ID de pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "jsCode": "function idPedidoFecha(edificio,unidad,tipo,instante){const ed=String(edificio||'').trim(),uf=String(unidad||'').trim(),t=Number(instante),claves={llave_ingreso:'LLAVE',control_cochera:'CTRL',otro:'OTRO'},clave=claves[tipo];if(!/^[A-Za-z0-9_-]+$/.test(ed)||!uf||!clave||!Number.isFinite(t))throw Error('Datos del ID de pedido inválidos');const fecha=new Date(t);if(!Number.isFinite(fecha.getTime()))throw Error('Fecha inválida');const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(fecha).map(x=>[x.type,x.value]));return 'PED-'+ed+'-'+encodeURIComponent(uf)+'-'+clave+'-'+p.year+p.month+p.day+'-'+p.hour+p.minute}\nconst a=$('[A6] Validar vecino y unidad').first().json,t=$('[A1] Entrada pedidos').first().json.mensaje_ts;return [{json:{...a,id_pedido:idPedidoFecha(a.edificio,a.unidad_nombre,a.tipo,t)}}];"
+      }
+    }
+  ],
+  "connections": {
+    "[A1] Entrada pedidos": {
+      "main": [
+        [
+          {
+            "node": "[A0] ¿Registrar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A2] Validar contrato": {
+      "main": [
+        [
+          {
+            "node": "[A3] Leer usuario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A3] Leer usuario": {
+      "main": [
+        [
+          {
+            "node": "[A4] Verificar usuario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A4] Verificar usuario": {
+      "main": [
+        [
+          {
+            "node": "[A5] Leer unidad",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A5] Leer unidad": {
+      "main": [
+        [
+          {
+            "node": "[A6] Validar vecino y unidad",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A6] Validar vecino y unidad": {
+      "main": [
+        [
+          {
+            "node": "[A7] ¿Vecino válido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A7] ¿Vecino válido?": {
+      "main": [
+        [
+          {
+            "node": "[B1] Buscar pedido pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Z0] Devolver no registrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B1] Buscar pedido pendiente": {
+      "main": [
+        [
+          {
+            "node": "[B2] Validar pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B2] Validar pendiente": {
+      "main": [
+        [
+          {
+            "node": "[B3] ¿Hay pendiente?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B5] Preparar pedido": {
+      "main": [
+        [
+          {
+            "node": "[B6] Crear pedido pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B6] Crear pedido pendiente": {
+      "main": [
+        [
+          {
+            "node": "[B7] Verificar pedido creado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3] ¿Hay pendiente?": {
+      "main": [
+        [
+          {
+            "node": "[Z1] Devolver pendiente existente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[B3a] Preparar ID de pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Z1] Devolver pendiente existente": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Avisar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Avisar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee3] Devolver error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[A0] ¿Registrar?": {
+      "main": [
+        [
+          {
+            "node": "[A2] Validar contrato",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[C1] Validar resolución",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Validar resolución": {
+      "main": [
+        [
+          {
+            "node": "[C2] Leer pedido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C2] Leer pedido": {
+      "main": [
+        [
+          {
+            "node": "[C3] Validar pedido a resolver",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C3] Validar pedido a resolver": {
+      "main": [
+        [
+          {
+            "node": "[C4] ¿Actualizar pedido?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C5] Guardar decisión": {
+      "main": [
+        [
+          {
+            "node": "[C6] Verificar decisión guardada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C6] Verificar decisión guardada": {
+      "main": [
+        [
+          {
+            "node": "[C7] Devolver decisión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C4] ¿Actualizar pedido?": {
+      "main": [
+        [
+          {
+            "node": "[C5] Guardar decisión",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[C7] Devolver decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B3a] Preparar ID de pedido": {
+      "main": [
+        [
+          {
+            "node": "[B4] Buscar ID de pedido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B4] Buscar ID de pedido": {
+      "main": [
+        [
+          {
+            "node": "[B5] Preparar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Z0] Devolver no registrado": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[B7] Verificar pedido creado": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C7] Devolver decisión": {
+      "main": [
+        [],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 60,
+    "errorWorkflow": "WF00000000000021"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

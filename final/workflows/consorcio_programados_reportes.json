@@ -1,0 +1,707 @@
+{
+  "id": "WF00000000000016",
+  "name": "Consorcio · Programados · Reportes",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "id": "b1a9df71-d96a-5523-bdf6-8d31d6af6178",
+      "name": "[F1] Generar reporte ahora",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Generar reporte ahora",
+        "formDescription": "ConsorcioIA · Administración",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "edificio",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "ED1, ED2 o todos"
+            },
+            {
+              "fieldLabel": "desde",
+              "fieldType": "date",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "hasta",
+              "fieldType": "date",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "responseNode",
+        "options": {
+          "path": "consorcio-08g-reporte"
+        },
+        "path": "consorcio-08g-reporte"
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": null,
+          "name": "Formularios Administración"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5cac0af7-b940-5c18-bfa9-b17a00785fab",
+      "name": "[F2] Validar formulario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nfunction fechaBA(d=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`}\nfunction validarFecha(s){const v=String(s||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))throw Error('Fecha inválida');const d=new Date(v+'T12:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==v)throw Error('Fecha inválida');return v}\nfunction quincenaAnterior(ahora=new Date()){const [y,m,d]=fechaBA(ahora).split('-').map(Number);if(d>=16)return {desde:`${y}-${String(m).padStart(2,'0')}-01`,hasta:`${y}-${String(m).padStart(2,'0')}-15`};const prev=new Date(Date.UTC(y,m-1,0,12));return {desde:`${prev.getUTCFullYear()}-${String(prev.getUTCMonth()+1).padStart(2,'0')}-16`,hasta:prev.toISOString().slice(0,10)}}\nfunction idReporte(edificio,desde,hasta){const e=String(edificio||'').trim(),a=validarFecha(desde),b=validarFecha(hasta);if(!/^[A-Za-z0-9-]+$/.test(e)||a>b)throw Error('Período o edificio inválido');const [y,m,d]=a.split('-').map(Number),finMes=new Date(Date.UTC(y,m,0,12)).toISOString().slice(0,10);if(d===1&&b===`${a.slice(0,7)}-15`)return `REP-${e}-${a.slice(0,7)}-1`;if(d===16&&b===finMes)return `REP-${e}-${a.slice(0,7)}-2`;return `REP-${e}-${a.replace(/-/g,'')}-${b.replace(/-/g,'')}`}\n\n\nconst d=$json,e=String(d.edificio||'todos').trim(),prev=quincenaAnterior();if(!/^[A-Za-z0-9-]+$/.test(e))throw Error('Edificio inválido');if(!!d.desde!==!!d.hasta)throw Error('Indicá ambas fechas');const desde=d.desde?validarFecha(d.desde):prev.desde,hasta=d.hasta?validarFecha(d.hasta):prev.hasta;if(desde>hasta)throw Error('Período invertido');return [{json:{origen:'form',seleccion:e,desde,hasta,traceId:$execution.id+'-form'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c0fb6224-41ff-5dff-900b-a372c6a5e601",
+      "name": "[S1] Quincenal 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 1,16 * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e94cae06-7515-58a7-bc00-814ef9df3c11",
+      "name": "[S2] Determinar período",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        900
+      ],
+      "parameters": {
+        "jsCode": "\nfunction fechaBA(d=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`}\nfunction validarFecha(s){const v=String(s||'').slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))throw Error('Fecha inválida');const d=new Date(v+'T12:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==v)throw Error('Fecha inválida');return v}\nfunction quincenaAnterior(ahora=new Date()){const [y,m,d]=fechaBA(ahora).split('-').map(Number);if(d>=16)return {desde:`${y}-${String(m).padStart(2,'0')}-01`,hasta:`${y}-${String(m).padStart(2,'0')}-15`};const prev=new Date(Date.UTC(y,m-1,0,12));return {desde:`${prev.getUTCFullYear()}-${String(prev.getUTCMonth()+1).padStart(2,'0')}-16`,hasta:prev.toISOString().slice(0,10)}}\nfunction idReporte(edificio,desde,hasta){const e=String(edificio||'').trim(),a=validarFecha(desde),b=validarFecha(hasta);if(!/^[A-Za-z0-9-]+$/.test(e)||a>b)throw Error('Período o edificio inválido');const [y,m,d]=a.split('-').map(Number),finMes=new Date(Date.UTC(y,m,0,12)).toISOString().slice(0,10);if(d===1&&b===`${a.slice(0,7)}-15`)return `REP-${e}-${a.slice(0,7)}-1`;if(d===16&&b===finMes)return `REP-${e}-${a.slice(0,7)}-2`;return `REP-${e}-${a.replace(/-/g,'')}-${b.replace(/-/g,'')}`}\n\n\nconst p=quincenaAnterior();return [{json:{origen:'schedule',seleccion:'todos',...p,traceId:$execution.id+'-schedule'}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "appXXXXXXXXXXX001"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tblXXXXXXXXXXX007"
+        },
+        "filterByFormula": "={{ $json.seleccion.toLowerCase()==='todos' ? \"{codigo}!=''\" : '{codigo}='+JSON.stringify($json.seleccion) }}",
+        "options": {},
+        "returnAll": true
+      },
+      "id": "39e89f15-c585-55a0-bc9e-efe930dcaaf9",
+      "name": "[C1] Leer edificios",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": null,
+          "name": "Airtable Personal Access Token account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "b1d61e1f-890d-5dfb-8356-25e95382f475",
+      "name": "[C2] Validar edificios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const c=$('[F2] Validar formulario').isExecuted?$('[F2] Validar formulario').first().json:$('[S2] Determinar período').first().json,raw=$input.all().map(x=>x.json);if(raw.some(x=>Object.keys(x).length&&(!x.id||!x.fields)))throw Error('Respuesta de edificios mal formada');const rows=raw.filter(x=>x.id);if(!rows.length||rows.some(r=>!r.fields?.codigo||!/^C[A-Z0-9]+$/.test(r.fields.canal_slack||'')||(c.seleccion.toLowerCase()!=='todos'&&r.fields.codigo!==c.seleccion)))throw Error('Edificios inválidos');return [{json:{...c,edificios:rows.map(r=>r.fields),_dato_valido:true}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json._dato_valido === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7b862348-6d14-59f9-a48d-28b58d19f184",
+      "name": "[C3] ¿Edificios válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "id": "7259e379-e342-5346-b46b-07534635903c",
+      "name": "[C4] Preparar reportes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const c=$json;return c.edificios.map(e=>({json:{contexto_json:JSON.stringify({edificio:e,desde:c.desde,hasta:c.hasta}),traceId:c.traceId,origen:c.origen}}));"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WF00000000000015"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contexto_json": "={{ $json.contexto_json }}",
+            "traceId": "={{ $json.traceId }}"
+          },
+          "schema": [
+            {
+              "id": "contexto_json",
+              "displayName": "contexto_json",
+              "type": "string",
+              "display": true
+            },
+            {
+              "id": "traceId",
+              "displayName": "traceId",
+              "type": "string",
+              "display": true
+            }
+          ],
+          "matchingColumns": []
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "mode": "each"
+      },
+      "id": "90c99377-0587-5ba2-98a0-31893ec02251",
+      "name": "[C5] Enviar reportes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1800,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4a0eddeb-8ab5-55a7-accc-2e8ff9c29b6b",
+      "name": "[C6] Preparar resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(x=>x.json),c=$('[C2] Validar edificios').first().json;if(rows.length!==c.edificios.length||rows.some(x=>x.status!=='success'))throw Error('Uno o más reportes requieren revisión');const todos=rows.every(x=>x.data?.mensaje==='Ya enviado');return [{json:{origen:c.origen,traceId:c.traceId,mensaje:todos?'Ya enviado':rows.map(x=>x.data?.mensaje||'Enviado').join(' · ')}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json.origen === 'form' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "811292c1-4893-539b-b25a-9d712f24f6a1",
+      "name": "[C7] ¿Es formulario?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "id": "f58bb6ab-fe9a-5d61-8286-235a1227d7ef",
+      "name": "[F3] Resultado formulario",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2700,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({formSubmittedText: String($json.mensaje || 'No se pudo completar.') + '\\ntraceId: ' + String($json.traceId || '')}) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "742b0c9e-0601-5e44-9fb8-4b5d01f14ee6",
+      "name": "[Ee1] Armar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{traceId:$execution.id+'-reportes',bloque:'Reportes',nodo:$prevNode.name,mensaje:String($json.error?.message||$json.error||$json.message||'Error').slice(0,300)}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CXXXXXXXX01"
+        },
+        "text": "={{ 'bloque: '+$json.bloque+' | nodo: '+$json.nodo+' | error: '+$json.mensaje+'\\ntraceId: '+$json.traceId }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "76010d03-2604-5bb5-ad51-68e60554c853",
+      "name": "[Ee2] Avisar error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2100,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8cab63ab-9168-5f05-afe9-2075ec74adeb",
+      "name": "[Ee3] Resultado de error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        320
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{mensaje:'No se pudo completar el reporte; revisá los errores.',traceId:$execution.id+'-reportes',es_form:$('[F1] Generar reporte ahora').isExecuted}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17044e2e-2ccd-4815-b938-64c1eb985584",
+              "leftValue": "={{ $json.es_form === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "814cce50-7f3a-578a-ad0f-f707acd61b82",
+      "name": "[Ee4] ¿Responder formulario?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2700,
+        320
+      ]
+    },
+    {
+      "id": "6c9de57d-c336-5bff-947c-5feb39196215",
+      "name": "Título Reportes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -650
+      ],
+      "parameters": {
+        "content": "# Consorcio · Programados · Reportes\nEtapa 08g · Reportes quincenales",
+        "width": 1200,
+        "height": 180,
+        "color": 1
+      }
+    },
+    {
+      "id": "c99be276-93ad-5dfa-a9b3-38dfbff54b1d",
+      "name": "Nota [F] Formulario",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -260
+      ],
+      "parameters": {
+        "content": "## [F] Solicitud a pedido\nRecibe el edificio y el período.",
+        "width": 580,
+        "height": 800,
+        "color": 4
+      }
+    },
+    {
+      "id": "4a339e7d-e0a6-5615-be26-1be666672a03",
+      "name": "Nota [C] Reportes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -260
+      ],
+      "parameters": {
+        "content": "## [C] Preparar y enviar\nBusca edificios y ejecuta el reporte.\nManeja errores y respuesta del formulario.",
+        "width": 2550,
+        "height": 800,
+        "color": 5
+      }
+    },
+    {
+      "id": "c1c052c7-a005-5cf8-8bd5-a323b7f8bb04",
+      "name": "Nota [S] Programación",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        640
+      ],
+      "parameters": {
+        "content": "## [S] Quincenal\nCorre los días 1 y 16 a las 08:00.",
+        "width": 580,
+        "height": 800,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "[F1] Generar reporte ahora": {
+      "main": [
+        [
+          {
+            "node": "[F2] Validar formulario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[F2] Validar formulario": {
+      "main": [
+        [
+          {
+            "node": "[C1] Leer edificios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[S1] Quincenal 08:00": {
+      "main": [
+        [
+          {
+            "node": "[S2] Determinar período",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[S2] Determinar período": {
+      "main": [
+        [
+          {
+            "node": "[C1] Leer edificios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C1] Leer edificios": {
+      "main": [
+        [
+          {
+            "node": "[C2] Validar edificios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C2] Validar edificios": {
+      "main": [
+        [
+          {
+            "node": "[C3] ¿Edificios válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C3] ¿Edificios válidos?": {
+      "main": [
+        [
+          {
+            "node": "[C4] Preparar reportes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C4] Preparar reportes": {
+      "main": [
+        [
+          {
+            "node": "[C5] Enviar reportes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C5] Enviar reportes": {
+      "main": [
+        [
+          {
+            "node": "[C6] Preparar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C6] Preparar resultado": {
+      "main": [
+        [
+          {
+            "node": "[C7] ¿Es formulario?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[Ee1] Armar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[C7] ¿Es formulario?": {
+      "main": [
+        [
+          {
+            "node": "[F3] Resultado formulario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "[Ee1] Armar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee2] Avisar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee2] Avisar error": {
+      "main": [
+        [
+          {
+            "node": "[Ee3] Resultado de error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee3] Resultado de error": {
+      "main": [
+        [
+          {
+            "node": "[Ee4] ¿Responder formulario?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "[Ee4] ¿Responder formulario?": {
+      "main": [
+        [
+          {
+            "node": "[F3] Resultado formulario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": -1,
+    "errorWorkflow": "WF00000000000021",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
